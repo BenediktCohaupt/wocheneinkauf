@@ -2,6 +2,7 @@
 
 Web-App für den Wocheneinkauf zu zweit: https://benediktcohaupt.github.io/wocheneinkauf/
 
+- **Vorrat zuerst:** Eingetragene Mengen (z. B. 2 Paprika) fließen in die Vorschläge ein. Was ein Gericht verbraucht, kommt fürs nächste auf die Liste.
 - **Woche:** alle sieben Abende auf einen Blick. Tag antippen: Kochen, Reste oder Auswärts, fünf Vorschläge der KI, neue Vorschläge, eigene Idee oder ein Favorit. Jedes Gericht zeigt, bis wann es gekocht werden sollte.
 - **Vorrat:** Reste eintragen (werden beim passenden Gericht verbraucht), Grundvorrat und Haushalt antippen, was fehlt.
 - **Einkaufswagen (Mitte):** erstellt Liste, Kosten, Haltbarkeit und Rezepte und übernimmt die Liste mit dem Kurzbefehl „Einkauf übernehmen“ in die Erinnerungsliste „Gemeinsam Einkaufen“.

@@ -28,7 +28,7 @@ const PREFS=[['Beilagen',['Kartoffeln','Reis','Nudeln','Gnocchi','Süßkartoffel
 const GER='Airfryer, Backofen, Herd, Waffeleisen, Raclette, Nudelmaschine (Handkurbel), Sandwichmaker, Reiskocher';
 const FOCUS=['asiatisch','mediterran','Hausmannskost','indisch','italienisch','mexikanisch','orientalisch'];
 const TN={H:'Hähnchen',F:'Fisch',V:'Vegetarisch'},TC={H:'o',F:'x',V:'g'};
-const REGELN='Haushalt mit 2 Personen. Regeln für alle gemeinsamen Gerichte: Fleisch nur Hähnchen/Pute oder Fisch/Meeresfrüchte, sonst vegetarisch; kein Rind, Schwein, Lamm, keine Wurst oder Speck. Laktosefrei über pflanzliche Alternativen (ungesüßte Sojamilch, Creme Vega statt Sahne/Schmand, Soja-Joghurtalternative, pflanzlicher Käse/Frischkäse, Margarine statt Butter). Jedes Abendessen proteinreich (mindestens 30 g Protein pro Portion). Mo–Fr höchstens 30 Minuten, Sa/So darf 60–90 Minuten dauern. Fisch unter der Woche nur als TK-Ware. Unter je 5 Vorschlägen mindestens 2 gemüsereiche Gerichte (mindestens 300 g Gemüse pro Portion, g=true). Pro Tag verschiedene Proteinquellen und Küchen. Großeinkauf am ersten Tag der Woche bei Aldi, was es dort nicht sicher gibt bei Kaufland.';
+const REGELN='Haushalt mit 2 Personen. Regeln für alle gemeinsamen Gerichte: Fleisch nur Hähnchen/Pute oder Fisch/Meeresfrüchte, sonst vegetarisch; kein Rind, Schwein, Lamm, keine Wurst oder Speck. Laktosefrei über pflanzliche Alternativen (ungesüßte Sojamilch, Creme Vega statt Sahne/Schmand, Soja-Joghurtalternative, pflanzlicher Käse/Frischkäse, Margarine statt Butter; kein Halloumi, Feta, Paneer, Mozzarella oder Parmesan aus Milch). Jedes Abendessen proteinreich (mindestens 30 g Protein pro Portion). Mo–Fr höchstens 30 Minuten, Sa/So darf 60–90 Minuten dauern. Fisch unter der Woche nur als TK-Ware. Unter je 5 Vorschlägen mindestens 2 gemüsereiche Gerichte (mindestens 300 g Gemüse pro Portion, g=true). Pro Tag verschiedene Proteinquellen und Küchen. Großeinkauf am ersten Tag der Woche bei Aldi, was es dort nicht sicher gibt bei Kaufland.';
 const SYS='Du bist ein erfahrener Kochassistent für einen deutschen Haushalt. Du antwortest ausschließlich mit gültigem JSON ohne Text davor oder danach. Alle Texte auf Deutsch.';
 const SCN='Einkauf übernehmen',SCURL='shortcuts://run-shortcut?name='+encodeURIComponent(SCN)+'&input=clipboard';
 
@@ -36,8 +36,20 @@ const SCN='Einkauf übernehmen',SCURL='shortcuts://run-shortcut?name='+encodeURI
 const ob=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{};
 const sarr=(a,n,m)=>(Array.isArray(a)?a:[]).filter(x=>typeof x==='string'&&x.trim()).map(x=>x.slice(0,m)).slice(0,n);
 const okIso=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&!isNaN(new Date(d+'T12:00'));
+/* Vorratsverbrauch: [Name, benötigte Menge]; Menge 0 = alles davon (alte Stände: nur Text) */
+function cleanVu(a){return(Array.isArray(a)?a:[]).slice(0,10).map(x=>typeof x==='string'?[lesV(x).n,0]:Array.isArray(x)?[str(x[0],60),+x[1]]:[str(ob(x).was,60),+ob(x).menge]).map(([n,m])=>[n.trim(),Number.isFinite(m)?Math.min(99999,Math.max(0,m)):0]).filter(x=>x[0])}
+/* "2 Paprika", "500 g Nudeln", "Reis 1 kg", "zwei Paprika", "Reis" -> Menge, Einheit, Name; ohne Menge m=0 */
+const ZW={ein:1,eine:1,einen:1,halbe:.5,halber:.5,halbes:.5,zwei:2,drei:3,vier:4,'fünf':5,sechs:6,sieben:7,acht:8,neun:9,zehn:10,'½':.5};
+const EH='kg|g|gramm|ml|l|liter|packungen|packung|pck|päckchen|dosen|dose|gläser|glas|becher|stück|stk|st|bund|beutel|tüten|tüte|flaschen|flasche|köpfe|kopf|scheiben|scheibe|zehen|zehe|knollen|knolle|el|tl';
+function lesV(t){const v=lesRoh(t),e=v.e.toLowerCase();if(!v.m)return v;
+ if(e==='kg')return{...v,m:v.m*1000,e:'g'};if(e==='l'||e==='liter')return{...v,m:v.m*1000,e:'ml'};if(e==='gramm')return{...v,e:'g'};if(/^(stück|stk|st)$/.test(e))return{...v,e:''};return v}
+function lesRoh(t){t=String(t).trim();const z=v=>ZW[v.toLowerCase()]||+v.replace(',','.')||0,Z='(\\d+(?:[.,]\\d+)?|½|'+Object.keys(ZW).filter(x=>x!=='½').join('|')+')';
+ let m=t.match(new RegExp('^'+Z+'\\s*[x×]\\s*(.+)$','i'));if(m&&z(m[1]))return{n:m[2].trim(),m:z(m[1]),e:''};
+ m=t.match(new RegExp('^'+Z+'\\s*(?:('+EH+')\\.?(?=\\s))?\\s+(.+)$','i'))||t.match(new RegExp('^(\\d+(?:[.,]\\d+)?)('+EH+')\\s+(.+)$','i'));if(m&&z(m[1]))return{n:m[3].trim(),m:z(m[1]),e:m[2]||''};
+ m=t.match(new RegExp('^(.+?)[\\s:]+'+Z+'\\s*('+EH+')?\\.?$','i'));if(m&&z(m[2]))return{n:m[1].trim(),m:z(m[2]),e:m[3]||''};
+ return{n:t,m:0,e:''}}
 function cleanDish(d){d=ob(d);const n=str(d.n,140).trim();if(!n)return null;
- return{n,t:['H','F','V'].includes(d.t)?d.t:'V',min:int(d.min,0,300),p:int(d.p,0,200),g:!!d.g,ge:str(d.ge,30),s:WD.includes(d.s)?d.s:'',vu:sarr(d.vu,10,60),gz:sarr(d.gz,15,40),
+ return{n,t:['H','F','V'].includes(d.t)?d.t:'V',min:int(d.min,0,300),p:int(d.p,0,200),g:!!d.g,ge:str(d.ge,30),s:WD.includes(d.s)?d.s:'',vu:cleanVu(d.vu),gz:sarr(d.gz,15,40),
   ...(str(d.hinweis,300).trim()?{hinweis:str(d.hinweis,300)}:{}),...(d.own?{own:true}:{}),...(d.rez?{rez:cleanRez(d.rez)}:{})}}
 function cleanRez(r){r=ob(r);return{zutaten:str(r.zutaten,1500),schritte:sarr(r.schritte,8,400)}}
 function cleanRes(o){o=ob(o);if(!Array.isArray(o.listen))return null;
@@ -51,7 +63,7 @@ function naechsterSa(){const n=new Date(),s=new Date(n);s.setDate(n.getDate()+(6
 function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 const MIG={'Belegte Vollkornbrötchen (Hähnchenaufschnitt, Hummus)':'Belegte Vollkornbrötchen','Hummus mit Gemüsesticks und Fladenbrot':'Hummus, Gemüsesticks, Fladenbrot','Eiersalat-Sandwich mit Soja-Joghurt':'Eiersalat-Sandwich'};
 function cleanS(s){s=ob(s);
- const o={v:1,start:okIso(s.start)?s.start:naechsterSa(),skipSa:!!s.skipSa,ab:{},sets:{},seen:{},pick:{},own:{},ideas:{},vorrat:str(s.vorrat,2000),wunsch:str(s.wunsch,500),note:str(s.note,500),extra:str(s.extra,1000),
+ const o={v:1,start:okIso(s.start)?s.start:naechsterSa(),skipSa:!!s.skipSa,ab:{},sets:{},seen:{},pick:{},own:{},ideas:{},vorrat:str(s.vorrat,2000),vsets:str(s.vsets,2000),wunsch:str(s.wunsch,500),note:str(s.note,500),extra:str(s.extra,1000),
   mittag:sarr(s.mittag,8,60).map(x=>MIG[x]||x),obst:sarr(s.obst,8,40),belag:sarr(s.belag,10,40),fehlt:sarr(s.fehlt,80,40),res:null,prefs:{p:{},notes:'',done:false},favs:[]};
  const ab=ob(s.ab),sets=ob(s.sets),seen=ob(s.seen),pick=ob(s.pick),own=ob(s.own),ideas=ob(s.ideas);
  for(const k of WD){o.ab[k]=['k','r','w'].includes(ab[k])?ab[k]:'k';const l=(Array.isArray(sets[k])?sets[k]:[]).map(cleanDish).filter(Boolean).slice(0,5);if(l.length)o.sets[k]=l;
@@ -75,9 +87,16 @@ const doubled=k=>{const i=K.indexOf(k);return i<6&&S.ab[K[i+1]]==='r'};
 const ck=n=>'https://www.chefkoch.de/rs/s0/'+encodeURIComponent(n)+'/Rezepte.html';
 const bis=(d,k)=>{if(!d||!d.s)return'';const i=K.indexOf(d.s);if(i<0||(k&&i<=K.indexOf(k)))return'';return'bis '+dlabel(i)};
 const isFav=n=>S.favs.some(f=>f.n===n);
-const vItems=()=>S.vorrat.split(/[,;\n]+/).map(x=>x.trim()).filter(x=>x&&!/^(nichts|weiß nicht|weiss nicht|-)$/i.test(x)).slice(0,30);
-function usedMap(except){const m={};for(const k of K){if(k===except||S.ab[k]!=='k')continue;const d=picked(k);if(d)for(const x of d.vu)if(!m[x])m[x]=k}return m}
-const gzAll=()=>{const a=new Set(GRUND.flatMap(g=>g[1].flatMap(x=>x[1])).map(x=>x.toLowerCase())),o=[];for(const k of chosen())for(const x of picked(k).gz)if(!a.has(x.toLowerCase())&&!o.some(y=>y.toLowerCase()===x.toLowerCase()))o.push(x);return o.slice(0,30)};
+/* Vorrat mit Mengen. Gleiche Einträge zusammengezählt, Kommas in Zahlen (1,5 kg) trennen nicht */
+function vItems(){const o=[];for(const t of S.vorrat.split(/,(?!\d)|[;\n]|\s+und\s+/)){const x=t.trim();if(!x||/^(nichts|nix|weiß nicht|weiss nicht|-)$/i.test(x))continue;const v=lesV(x.slice(0,60)),g=o.find(y=>nrm(y.n)===nrm(v.n)&&y.e===v.e&&y.m&&v.m);g?g.m+=v.m:o.push(v)}return o.slice(0,30)}
+const zahl=x=>String(Math.round(x*100)/100).replace('.',','),nurM=(m,v)=>m>=1000&&(v.e==='g'||v.e==='ml')?zahl(m/1000)+(v.e==='g'?' kg':' l'):zahl(m)+(v.e?' '+v.e:''),mng=(m,v)=>(m?nurM(m,v)+' ':'')+v.n;
+/* Verteilt den Vorrat in Kochreihenfolge auf die gewählten Abende: je Tag, was aus dem Vorrat kommt und was fehlt */
+function plan(except){const it=vItems().map(v=>({...v,rest:v.m||1})),tag={};
+ for(const k of K){if(k===except||S.ab[k]!=='k')continue;const d=picked(k);if(d)tag[k]=nimm(d,it,true)}return{it,tag}}
+function nimm(d,it,ab){return d.vu.map(([n,m])=>{const v=it.find(x=>nrm(x.n)===nrm(n))||it.find(x=>deckt(x.n,n));if(!v)return null;
+  const soll=v.m?m||v.m:1,ist=Math.min(v.rest,soll);if(ab)v.rest-=ist;return{v,soll,ist,neu:soll-ist}}).filter(Boolean)}
+const vtext=x=>!x.v.m?(x.ist?x.v.n+' aus Vorrat':x.v.n+' neu kaufen'):x.neu<=0?mng(x.ist,x.v)+' aus Vorrat':x.ist?mng(x.ist,x.v)+' aus Vorrat, '+nurM(x.neu,x.v)+' neu':mng(x.soll,x.v)+' neu kaufen';
+const gzAll=()=>{const a=new Set(GRUND.flatMap(g=>g[1].flatMap(x=>x[1])).map(x=>x.toLowerCase())),o=[];for(const k of chosen())for(const x of picked(k).gz)if(!a.has(x.toLowerCase())&&!o.some(y=>y.toLowerCase()===x.toLowerCase())&&!vItems().some(v=>nrm(v.n)===nrm(x)))o.push(x);return o.slice(0,30)};
 function listKey(){const t=JSON.stringify([S.start,S.skipSa,K.map(k=>S.ab[k]==='k'?(picked(k)||{}).n||'':S.ab[k]),S.vorrat,S.fehlt,S.extra,S.mittag,S.obst,S.belag,S.note]);let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h.toString(36)}
 const nItems=()=>S.res?S.res.listen.reduce((a,l)=>a+l.kat.reduce((b,c)=>b+c.items.length,0),0):0;
 
@@ -108,7 +127,7 @@ addEventListener('touchend',e=>{if(sx===null)return;const t=e.changedTouches[0];
 
 /* ---------- Tabs ---------- */
 const V={Woche:$('#vWoche'),Vorrat:$('#vVorrat'),Rezepte:$('#vRezepte'),Opt:$('#vOpt')};
-let tab=LS.get('tab','Woche');if(!V[tab])tab='Woche';
+let tab=LS.get('tab','Vorrat');if(!V[tab])tab='Vorrat';if(!S.vorrat.trim()&&!Object.keys(S.pick).length)tab='Vorrat'; /* neue Woche beginnt mit dem Vorrat */
 function glide(){const b=$(`.tb[data-t=${tab}]`),i=$('#tbi'),n=$('#nav');if(!b)return;i.style.setProperty('--l',b.offsetLeft+2+'px');i.style.setProperty('--r',n.clientWidth-b.offsetLeft-b.offsetWidth+2+'px')}
 function go(t){const same=t===tab;closeSheet(true);tab=t;LS.set('tab',t);for(const k in V)V[k].hidden=k!==t;$$('.tb[data-t]').forEach(b=>b.dataset.t===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));if(same)V[t].scrollTop=0;draw();glide()}
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('.tb[data-t]');if(b)go(b.dataset.t)});
@@ -131,26 +150,29 @@ $('#tAb').onclick=()=>go('Woche');$('#tFe').onclick=()=>go('Vorrat');$('#tLi').o
 const warn=(t,cls='')=>`<div class="warn ${cls}">${ic(cls?'w':'i')}<div>${t}</div></div>`;
 const ext=(u,t,c='ib')=>`<a class="${c}" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${t}</a>`;
 const seg=(o,v)=>`<div class="seg" role="group">${o.map(([k,n])=>`<button data-s="${k}" aria-pressed="${k===v}">${n}</button>`).join('')}</div>`;
-const tags=(d,k)=>`<span class="tg ${TC[d.t]}">${TN[d.t]}</span>${d.min?`<span class="tg">${d.min} Min</span>`:''}${d.p?`<span class="tg">${d.p} g Protein</span>`:''}${d.g?'<span class="tg g">Gemüse+</span>':''}${bis(d,k)?`<span class="tg au">${ic('k')}${esc(bis(d,k))}</span>`:''}`;
+const tags=(d,k)=>`<span class="tg ${TC[d.t]}">${TN[d.t]}</span>${d.min?`<span class="tg">${d.min} Min</span>`:''}${d.p?`<span class="tg">${d.p} g Protein</span>`:''}${d.g?'<span class="tg g">Gemüse+</span>':''}${k?nimm(d,plan(k).it).map(x=>`<span class="tg ${x.ist?'g':'x'}">${esc(vtext(x))}</span>`).join(''):''}${bis(d,k)?`<span class="tg au">${ic('k')}${esc(bis(d,k))}</span>`:''}`;
 const kurz=(d,k)=>[TN[d.t],d.min?d.min+' Min':'',d.p?d.p+' g Protein':'',d.g?'Gemüse+':'',bis(d,k)].filter(Boolean).join(' · ');
 const chips=(list,sel,attr,cls='')=>`<div class="chips">${list.map(t=>`<button class="chip ${cls}" ${attr}="${esc(t)}" aria-pressed="${sel.includes(t)}">${esc(t)}</button>`).join('')}</div>`;
 function toggle(arr,t){const i=arr.indexOf(t);i<0?arr.push(t):arr.splice(i,1)}
 const kiBox=()=>job?`<div class="kib" role="status" aria-live="polite"><div class="bl"><span>${esc(job.label)}</span><b class="kpc">${Math.round(fortschritt()*100)} %</b></div><span class="pbx"><i class="kpb" style="width:${Math.round(fortschritt()*100)}%"></i></span><small class="kst">${esc(stufe())}</small></div>`:'';
 
 /* ---------- Woche ---------- */
-function dWoche(){const c=cookDays(),leer=c.filter(k=>!S.sets[k]),g=chosen().length;
+function dWoche(){const P=plan(),c=cookDays(),leer=c.filter(k=>!S.sets[k]),g=chosen().length;
  let h='<div class="in">'+kiBox();
  if(!Sync.an())h+=warn('Für Gerichtsvorschläge einmal mit deinem Daten-Repository verbinden. <button class="ib" id="wCon" style="margin-top:8px">Verbinden</button>');
  else if(!S.prefs.done)h+=warn('Sag einmal, was ihr mögt. Daran richten sich alle Vorschläge. <button class="ib" id="wPr" style="margin-top:8px">Vorlieben festlegen</button>');
+ const alt=c.filter(k=>S.sets[k]&&S.pick[k]===undefined);
+ if(!S.vorrat.trim())h+=warn('Trag zuerst ein, was noch da ist. Die Vorschläge bauen darauf auf. <button class="ib" id="wVo" style="margin-top:8px">Zum Vorrat</button>');
+ else if(alt.length&&!job&&S.vsets!==S.vorrat)h+=warn(`Dein Vorrat hat sich seit den Vorschlägen geändert. <button class="ib" id="wAlt" style="margin-top:8px">Offene Tage neu vorschlagen</button>`);
  if(c.length&&leer.length&&!job)h+=`<button class="ib acc w" id="wGen" style="margin-top:10px">${ic('n')}<span>${leer.length===c.length?'Gerichte für die Woche vorschlagen':'Vorschläge für '+leer.join(', ')+' holen'}</span></button>`;
  h+=`<h3 class="g">Abendessen<span>${g} von ${c.length} gewählt</span></h3><div class="box">`+K.map((k,i)=>{const d=picked(k),a=S.ab[k],dt=datum(i);
-  const t=a==='r'?'<b class="mu">Reste vom Vortag</b>':a==='w'?'<b class="mu">Auswärts, nichts kochen</b>':d?`<b>${esc(d.n)}</b><small>${esc(kurz(d,k))}${doubled(k)?' · doppelte Menge':''}</small>`:S.sets[k]?'<b class="mu">Noch wählen</b><small>5 Vorschläge bereit</small>':'<b class="mu">Noch keine Vorschläge</b>';
+  const t=a==='r'?'<b class="mu">Reste vom Vortag</b>':a==='w'?'<b class="mu">Auswärts, nichts kochen</b>':d?`<b>${esc(d.n)}</b><small>${esc(kurz(d,k))}${doubled(k)?' · doppelte Menge':''}</small>${(P.tag[k]||[]).length?`<small class="vo">${esc(P.tag[k].map(vtext).join(' · '))}</small>`:''}`:S.sets[k]?'<b class="mu">Noch wählen</b><small>5 Vorschläge bereit</small>':'<b class="mu">Noch keine Vorschläge</b>';
   return`<button class="li dy${d||a!=='k'?' on':''}" data-d="${k}"><span class="dl"><b>${k}</b><small>${dt.getDate()}.${dt.getMonth()+1}.</small></span><span class="t">${t}</span>${ic('r')}</button>`}).join('')+'</div>';
  const fm=[S.mittag.length?S.mittag.length+' Mittagessen':'Mittag offen',S.obst.length?S.obst.join(', '):'Obst offen',S.belag.length?S.belag.length+' Beläge':''].filter(Boolean).join(' · ');
  h+=`<h3 class="g">Frühstück und Mittag</h3><div class="box"><button class="li" id="wFM"><span class="t"><b>Mittag, Obst und Wochenend-Belag</b><small>${esc(fm)}</small></span>${ic('r')}</button></div></div>`;
  V.Woche.innerHTML=h;
  $$('[data-d]',V.Woche).forEach(b=>b.onclick=()=>shTag(b.dataset.d));
- const q=(id,f)=>{const e=$(id,V.Woche);if(e)e.onclick=f};q('#wCon',shSync);q('#wPr',shPrefs);q('#wGen',()=>kiWoche(leer));q('#wFM',shFM)}
+ const q=(id,f)=>{const e=$(id,V.Woche);if(e)e.onclick=f};q('#wCon',shSync);q('#wPr',shPrefs);q('#wGen',()=>kiWoche(leer));q('#wVo',()=>go('Vorrat'));q('#wAlt',()=>kiWoche(alt));q('#wFM',shFM)}
 
 function shTag(k){const i=K.indexOf(k);
  const html=()=>{const a=S.ab[k],l=S.sets[k]||[],own=S.own[k],pk=S.pick[k];
@@ -184,15 +206,17 @@ function shFM(){const html=()=>`<p class="sub" style="margin-top:0">Frühstück 
  openSheet('Frühstück und Mittag',html(),init)}
 
 /* ---------- Vorrat ---------- */
-function dVorrat(){const it=vItems(),u=usedMap(),gz=gzAll();
+function dVorrat(){const P=plan(),it=P.it,gz=gzAll(),leer=cookDays().filter(k=>!S.sets[k]);
  const grp=(name,subs)=>{const all=subs.flatMap(x=>x[1]),n=all.filter(x=>S.fehlt.includes(x)).length;
-  return`<details${LS.get('auf_'+name,name==='Küche')?' open':''} data-g="${esc(name)}"><summary>${esc(name)}<small>${n?n+' fehlen':'alles da'}</small></summary><div>${subs.map(([s,l])=>(subs.length>1?`<p class="sub">${esc(s)}</p>`:'')+chips(l,S.fehlt,'data-fe','fe')).join('')}</div></details>`};
+  return`<details${LS.get('auf_'+name,name==='Küche')?' open':''} data-g="${esc(name)}"><summary>${esc(name)}<small>${n?n+(n===1?' fehlt':' fehlen'):'alles da'}</small></summary><div>${subs.map(([s,l])=>(subs.length>1?`<p class="sub">${esc(s)}</p>`:'')+chips(l,S.fehlt,'data-fe','fe')).join('')}</div></details>`};
  V.Vorrat.innerHTML=`<div class="in"><h3 class="g" style="margin-top:4px">Was ist noch da?</h3><div class="box pad"><label class="f" for="vV" style="margin-top:0">Reste und Vorräte, durch Komma getrennt</label><textarea id="vV" maxlength="2000" placeholder="z. B. 500 g Nudeln, 2 Paprika, Camembert. Oder: nichts">${esc(S.vorrat)}</textarea>
-  ${it.length?`<div class="vchip">${it.map(x=>`<span class="tg ${u[x]?'g':'x'}">${esc(x)}${u[x]?' · '+u[x]:''}</span>`).join('')}</div><p class="hint" style="margin-top:6px">Grün ist schon für ein Abendessen verplant.</p>`:''}</div>
+  <p class="hint" style="margin-top:8px">Mit Menge, dann rechnet die App mit. Ist etwas verplant, kommt es fürs nächste Gericht auf die Liste.</p></div>
+  ${it.length?`<div class="box">${it.map(v=>{const w=K.flatMap(k=>(P.tag[k]||[]).filter(x=>x.v===v).map(x=>k+(v.m?': '+nurM(x.soll,v):''))),r=v.rest>0.001;return`<div class="kv"><b style="text-align:left">${esc(mng(v.m,v))}${w.length?`<small style="display:block;color:var(--mute);font-weight:400">${esc(w.join(', '))}</small>`:''}</b><span${r?'':' style="color:var(--gold)"'}>${r?(v.m?esc(nurM(v.rest,v))+' frei':'frei'):'aufgebraucht'}</span></div>`}).join('')}</div>`:''}
   <h3 class="g">Grundvorrat<span>Tippe an, was fehlt</span></h3>
   ${grp('Küche',GRUND[0][1])}${gz.length?grp('Für eure Gerichte',[['',gz]]):''}${grp('Haushalt',GRUND[1][1])}${grp('Drogerie und Tier',GRUND[2][1])}
-  <h3 class="g">Sonst noch kaufen</h3><div class="box pad"><textarea id="vE" maxlength="1000" placeholder="z. B. Seife, Sojajoghurt">${esc(S.extra)}</textarea></div></div>`;
- $$('[data-fe]',V.Vorrat).forEach(b=>b.onclick=()=>{toggle(S.fehlt,b.dataset.fe);b.setAttribute('aria-pressed',S.fehlt.includes(b.dataset.fe));save();const d=b.closest('details'),all=$$('[data-fe]',d).map(x=>x.dataset.fe),n=all.filter(x=>S.fehlt.includes(x)).length;$('summary small',d).textContent=n?n+' fehlen':'alles da'});
+  <h3 class="g">Sonst noch kaufen</h3><div class="box pad"><textarea id="vE" maxlength="1000" placeholder="z. B. Seife, Sojajoghurt">${esc(S.extra)}</textarea></div>${leer.length&&!job?`<button class="ib acc w" id="vGen" style="margin-top:16px">${ic('n')}<span>Weiter: Gerichte vorschlagen</span></button>`:`<button class="ib w" id="vWo" style="margin-top:16px"><span>Weiter zur Woche</span></button>`}</div>`;
+ const G=$('#vGen'),W=$('#vWo');if(G)G.onclick=()=>{if(!S.vorrat.trim()){S.vorrat='nichts';save()}go('Woche');kiWoche(leer)};if(W)W.onclick=()=>go('Woche');
+ $$('[data-fe]',V.Vorrat).forEach(b=>b.onclick=()=>{toggle(S.fehlt,b.dataset.fe);b.setAttribute('aria-pressed',S.fehlt.includes(b.dataset.fe));save();const d=b.closest('details'),all=$$('[data-fe]',d).map(x=>x.dataset.fe),n=all.filter(x=>S.fehlt.includes(x)).length;$('summary small',d).textContent=n?n+(n===1?' fehlt':' fehlen'):'alles da'});
  $$('details[data-g]',V.Vorrat).forEach(d=>d.ontoggle=()=>LS.set('auf_'+d.dataset.g,d.open));
  const v=$('#vV'),e=$('#vE');v.oninput=()=>{S.vorrat=v.value;LS.set('state',S)};v.onchange=()=>{save();draw()};e.oninput=()=>{S.extra=e.value;LS.set('state',S)};e.onchange=()=>save()}
 
@@ -233,7 +257,7 @@ function dOpt(){const p=Object.values(S.prefs.p),st=Sync.stand();
  $('#o4').onclick=()=>toast('Die Vorschläge nutzen nur diese Geräte');
  $('#o7').onclick=async()=>{const t=JSON.stringify(S);try{await navigator.clipboard.writeText(t);toast('Sicherung kopiert. In Notizen einfügen und aufheben.')}catch(e){openSheet('Sicherung',`<p class="hint">Text markieren und kopieren.</p><textarea class="sel" id="bT" readonly style="min-height:180px;margin-top:8px">${esc(t)}</textarea>`,()=>$('#bT').select())}};
  $('#o8').onclick=()=>openSheet('Sicherung einfügen',`<label class="f" for="bI" style="margin-top:0">Kopierten Text hier einfügen</label><textarea id="bI" style="min-height:140px"></textarea><p class="hint" style="margin-top:8px">Ersetzt alles auf diesem Gerät.</p><button class="ib acc w" id="bO" style="margin-top:12px">Wiederherstellen</button>`,()=>{$('#bO').onclick=()=>{let j;try{j=JSON.parse($('#bI').value)}catch(e){}if(!j||typeof j!=='object'||!j.start){toast('Das ist keine Sicherung dieser App');return}closeSheet();undo('Sicherung geladen',()=>{S=cleanS(j)})}});
- hold($('#o9'),()=>undo('Neue Woche gestartet',()=>{S=cleanS({prefs:S.prefs,favs:S.favs,mittag:S.mittag,obst:S.obst,belag:S.belag})}))}
+ hold($('#o9'),()=>undo('Neue Woche gestartet',()=>{S=cleanS({prefs:S.prefs,favs:S.favs,mittag:S.mittag,obst:S.obst,belag:S.belag});go('Vorrat')}))}
 function shStart(){const n=new Date();let h='<div class="chips">';for(let i=0;i<8;i++){const d=new Date(n);d.setDate(n.getDate()+i);const v=iso(d);h+=`<button class="chip" data-v="${v}" aria-pressed="${S.start===v}">${i===0?'Heute':i===1?'Morgen':WD[d.getDay()]} ${d.getDate()}.${d.getMonth()+1}.</button>`}
  openSheet('Woche beginnt am',h+`</div><label class="f" for="sD">Anderes Datum</label><input type="date" id="sD" value="${esc(S.start)}"><p class="hint" style="margin-top:10px">Am ersten Tag ist der Großeinkauf. Die Abende bleiben den Wochentagen zugeordnet.</p>`,el=>{
   const set=v=>{if(!okIso(v)||v===S.start)return;S.start=v;const n=new Date();S.skipSa=v===iso(n)&&n.getHours()>=11;setK();save();draw();closeSheet();toast('Woche beginnt am '+dlabel(0))};
@@ -265,13 +289,16 @@ const fortschritt=()=>{if(!job)return 0;const t=(Date.now()-job.t0)/1000;return 
 const stufe=()=>{const t=(Date.now()-job.t0)/1000;return t<6?'Auftrag geht an GitHub …':t<25?'Die Action startet …':t<job.exp*1.5?'Die KI schreibt …':'Dauert heute etwas länger …'}
 function prefText(){const p=S.prefs.p,a=Object.keys(p).filter(k=>p[k]>0),n=Object.keys(p).filter(k=>p[k]<0);
  return(a.length?'\nMögen wir: '+a.join(', ')+'.':'')+(n.length?'\nMögen wir nicht, darf in keinem Gericht vorkommen, auch nicht als Beilage: '+n.join(', ')+'. Erwähne das nie im Namen (kein „-frei“).':'')+(S.prefs.notes?'\nSonst: '+S.prefs.notes+'.':'')+(S.favs.length?'\nFavoriten (Richtung, nicht wiederholen): '+S.favs.slice(0,12).map(f=>f.n).join('; ')+'.':'')+'\nKüchengeräte: '+GER+'. Nutze nur diese.'}
-function vctx(k){const it=vItems(),u=usedMap(k),weg=it.filter(x=>u[x]);return'\nVorrat zuhause: '+(it.length?it.map(x=>'"'+x+'"').join(', '):'nichts')+'.'+(weg.length?' Schon verplant und nicht mehr frei: '+weg.join(', ')+'.':'')+' Nutze freien Vorrat, wenn er passt, und trag ihn genau so geschrieben in "vu" ein.'}
+function vctx(k){const it=plan(k).it,frei=it.filter(v=>v.rest>0.001),weg=it.filter(v=>v.rest<=0.001);
+ return'\nVorrat zuhause, noch frei: '+(frei.length?frei.map(v=>'"'+v.n+'" ('+(v.m?zahl(v.rest)+' '+(v.e||'Stück'):'Menge unbekannt')+')').join(', '):'nichts')+'.'+(weg.length?' Schon verplant und aufgebraucht, müsste neu gekauft werden: '+weg.map(v=>v.n).join(', ')+'.':'')
+ +(frei.length?' Plane freien Vorrat zuerst ein. Trag in "vu" jede Zutat ein, die auch im Vorrat ist: "was" = Name genau wie in Anführungszeichen, "menge" = gesamte Menge, die das Gericht davon braucht, als Zahl in der Einheit aus der Klammer (bei unbekannter Menge 0). Sonst bleibt "vu" leer.':' "vu" bleibt leer.')}
+const vNamen=()=>[...new Set(vItems().map(v=>v.n))];
 const FORM=d=>`{"n":"Gerichtname","t":"H","min":25,"p":40,"g":true,"ge":"Herd","s":"${d}","vu":[],"gz":["Sojasoße"]}`;
 const FELD=()=>`t = H (Hähnchen/Pute), F (Fisch/Meeresfrüchte) oder V (vegetarisch); min = Kochzeit; p = Protein pro Portion in g; g = gemüsereich; ge = Hauptgerät; gz = 2 bis 6 lange haltbare Grundzutaten dieses Gerichts aus dem Vorratsschrank (Gewürze, Saucen, Reis, Nudeln, Mehl), nie Frisches, nie Öl, Salz oder Pfeffer; s = letzter Wochentag (Reihenfolge ${K.join(', ')}), bis zu dem die am ${K[0]} gekauften Zutaten ohne Einfrieren gut bleiben. s richtet sich nur nach der empfindlichsten Zutat, nicht nach dem Abend: frischer Fisch ${K[1]}, frisches Hähnchen ${K[2]}, Pilze und Spinat ${K[3]}, sonst (TK, Tofu, Eier, Konserven, festes Gemüse) ${K[6]}. Schreib das Küchengerät nicht in den Namen.`;
 /* Feste Antwortformate: ChatGPT muss sich daran halten */
 const T_={type:'string'},N_={type:'integer'},A_=(items,x={})=>({type:'array',items,...x}),O_=p=>({type:'object',properties:p,required:Object.keys(p),additionalProperties:false});
 const sTag=()=>({type:'string',enum:[...K]});
-const sDish=x=>O_({n:T_,t:{type:'string',enum:['H','F','V']},min:N_,p:N_,g:{type:'boolean'},ge:T_,s:sTag(),vu:A_(T_),gz:A_(T_),...x});
+const sDish=x=>O_({n:T_,t:{type:'string',enum:['H','F','V']},min:N_,p:N_,g:{type:'boolean'},ge:T_,s:sTag(),vu:A_(O_({was:vNamen().length?{type:'string',enum:vNamen()}:T_,menge:{type:'number'}})),gz:A_(T_),...x});
 const sTage=t=>O_(Object.fromEntries(t.map(k=>[k,A_(sDish(),{minItems:5,maxItems:5})])));
 const BEREICH=['Obst und Gemüse','Brot und Backwaren','Kühlregal','Fleisch und Fisch','Tiefkühl','Trockenwaren und Konserven','Gewürze und Saucen','Snacks und Getränke','Haushalt und Drogerie'];
 const sListe=()=>O_({artikel:A_(O_({laden:{type:'string',enum:['Aldi','Kaufland']},bereich:{type:'string',enum:BEREICH},name:T_,menge:T_,fuer:T_})),kosten:O_({Aldi:T_,Kaufland:T_,gesamt:T_,hinweis:T_}),haltbarkeit:A_(T_)});
@@ -279,23 +306,34 @@ const sRez=()=>O_({rezepte:A_(O_({tag:sTag(),bis:sTag(),name:T_,min:N_,p:N_,port
 /* Sicherheitsnetz: Vorhandenes streichen, Fehlendes ergänzen, egal was die KI vergisst */
 const nrm=x=>String(x||'').toLowerCase().replace(/ß/g,'ss').replace(/-/g,'').trim(),stamm=w=>w.length>4?w.replace(/(en|n|e|s)$/,''):w;
 const worte=x=>nrm(x).split(/[^a-zäöü0-9]+/).filter(Boolean).map(stamm),ALIAS={klopapier:'toilettenpapier'};
-function deckt(name,soll){if(soll==='Zwiebeln'&&/rote|frühling/i.test(name))return false;const roh=nrm(name).split(/[^a-zäöü0-9]+/).filter(Boolean),n=roh.map(stamm),j=roh.join('');
+function deckt(name,soll){const F=/(pulver|mark|saft|sosse|soße|brühe|gewürz)\b/i;if(F.test(name)&&!F.test(soll))return false;if(soll==='Zwiebeln'&&/rote|frühling/i.test(name))return false;const roh=nrm(name).split(/[^a-zäöü0-9]+/).filter(Boolean),n=roh.map(stamm),j=roh.join('');
  return nrm(soll).split(/[^a-zäöü0-9]+/).filter(Boolean).every(r=>{const w=stamm(r);return n.some(x=>x.startsWith(w)||x.endsWith(w)||x===ALIAS[w])||roh.some(x=>x.endsWith(r))||(w.length>7&&j.includes(w))})}
 const extras=()=>S.extra.split(/[,;\n]+/).map(x=>x.trim()).filter(x=>x&&!/^(nichts|-)$/i.test(x)).slice(0,30);
 const daheim=()=>GRUND.flatMap(g=>g[1].flatMap(x=>x[1])).concat(gzAll()).filter(x=>!S.fehlt.includes(x));
-function pruefListe(a){const da=new Set(daheim().map(x=>worte(x).join(' '))),ex=extras();
+function pruefListe(a,rez){const da=new Set(daheim().map(x=>worte(x).join(' '))),ex=extras();
  a=(Array.isArray(a)?a:[]).map(ob).filter(x=>x.name&&(!da.has(worte(String(x.name).split(/[,(]/)[0]).join(' '))||ex.some(e=>deckt(x.name,e))));
  const haus=new Set(GRUND.slice(1).flatMap(g=>g[1].flatMap(x=>x[1])));
  for(const f of new Set([...S.fehlt,...ex]))if(!a.some(x=>deckt(x.name,f)))a.push({laden:'Aldi',bereich:haus.has(f)?'Haushalt und Drogerie':/^(Zwiebeln|Knoblauch|Ingwer)$/.test(f)?'Obst und Gemüse':'Trockenwaren und Konserven',name:f[0].toUpperCase()+f.slice(1),menge:f==='Zwiebeln'?'1 kg':'1 Packung',fuer:haus.has(f)?'Haushalt':S.fehlt.includes(f)?'Grundvorrat':'Extra'});
+ return pruefVorrat(a,rez)}
+/* Vorrat, der reicht, kommt nicht auf die Liste; was darüber hinaus gebraucht wird, sicher schon */
+function pruefVorrat(a,rez){const P=plan();for(const v of P.it){const w=K.flatMap(k=>(P.tag[k]||[]).filter(x=>x.v===v).map(x=>({k,...x}))),neu=w.reduce((n,x)=>n+Math.max(0,x.neu),0);if(!w.length)continue;
+  if(neu>0.001){if(!a.some(x=>deckt(x.name,v.n)&&/[A-Z][a-z]/.test(String(x.fuer).replace(/(Frühstück|Mittag|Wochenende|Haushalt)[^,]*/g,''))))a.push({laden:'Aldi',bereich:/tofu|joghurt|käse|milch|eier|vega|tempeh/i.test(v.n)?'Kühlregal':/hähnchen|pute|fisch|lachs/i.test(v.n)?'Fleisch und Fisch':/nudel|pasta|reis|dose|mais|bohnen|linsen|mehl|gnocchi/i.test(v.n)?'Trockenwaren und Konserven':'Obst und Gemüse',name:v.n,menge:v.m?nurM(neu,v)+(v.e?'':' Stück'):'1 Packung',fuer:w.filter(x=>x.neu>0.001).map(x=>x.k).join(', ')})}
+  else{const tage=new Set(w.map(x=>x.k)),sonst=(rez||[]).some(r=>!tage.has(ob(r).tag)&&String(ob(r).zutaten).split(/[;,]/).some(z=>deckt(z,v.n)));
+   if(!sonst)a=a.filter(x=>!deckt(x.name,v.n)||/Früh|Mittag|Woche|Sa.?So/.test(x.fuer)||S.fehlt.some(f=>deckt(x.name,f))||extras().some(e=>deckt(x.name,e)))}}
  return a}
 /* Haltbarkeit nie zu großzügig: frisches Hähnchen höchstens 2 Tage, frischer Fisch 1 Tag */
 function frist(tag,d){const max=d&&!/\bTK\b|tiefgek|Dose|Thunfisch/i.test(d.n)?d.t==='H'?2:d.t==='F'?1:6:6;return K[Math.min(max,Math.max(0,K.indexOf(tag)))]}
 /* flache Artikel nach Laden und Bereich ordnen */
 function ordne(a){return['Aldi','Kaufland'].map(l=>({laden:l,kat:BEREICH.map(b=>({name:b,items:(Array.isArray(a)?a:[]).map(ob).filter(x=>x.laden===l&&x.bereich===b).map(x=>[x.name,x.menge,x.fuer])})).filter(c=>c.items.length)})).filter(l=>l.kat.length)}
 function dishPrompt(days,ex){return REGELN+prefText()+vctx(days.length===1?days[0]:null)+(S.wunsch?'\nWünsche diese Woche: '+S.wunsch+'.':'')
+ +(plan(days.length===1?days[0]:null).it.some(v=>v.rest>0.001)?'\nJe Abend verwenden 2 bis 3 der 5 Gerichte freien Vorrat, sofern er in ein stimmiges Gericht passt. Verteile verschiedene Vorräte auf die Tage, Verderbliches (frisches Gemüse, Milchprodukte) zuerst. Es ist in Ordnung, wenn ein Gericht etwas mehr braucht als da ist.':'')
  +'\nJe Abend höchstens 2 Gerichte mit t=H und höchstens 1 mit t=F, der Rest vegetarisch.\nSchlage je 5 Abendessen vor für: '+days.map(k=>k+' ('+WDL[k]+(['Sa','So'].includes(k)?', Wochenende':', schnell')+', Schwerpunkt '+FOCUS[(K.indexOf(k)+datum(0).getDate())%7]+' aber nicht nur'+(doubled(k)?', doppelte Menge für Reste am nächsten Abend, muss sich aufwärmen lassen':'')+')').join('; ')+'.'
  +' Kein Gericht doppelt'+(ex.length?'; nicht diese: '+ex.slice(-40).join('; '):'')+'.\n'+FELD()+'\nAntworte als JSON-Objekt mit genau diesen Schlüsseln: '+days.map(k=>`"${k}":[5 Gerichte]`).join(', ')+'. Ein Gericht sieht so aus: '+FORM(days[0])}
 let sendet=false;
+/* Vor der Liste: Gewürze, Saucen, Reis usw. der gewählten Gerichte kurz abfragen */
+function vorListe(){const gz=gzAll();if(!gz.length||!Sync.an()){kiListe();return}
+ openSheet('Kurz prüfen: Fehlt davon etwas?',`<p class="hint" style="margin-bottom:12px">Das brauchen eure Gerichte aus dem Schrank. Tippe an, was fehlt.</p>${chips(gz,S.fehlt,'data-gz','fe')}<button class="ib acc w" id="gzO" style="margin-top:16px">Liste erstellen</button>`,el=>{
+  $$('[data-gz]',el).forEach(b=>b.onclick=()=>{toggle(S.fehlt,b.dataset.gz);b.setAttribute('aria-pressed',S.fehlt.includes(b.dataset.gz));save()});$('#gzO',el).onclick=()=>{closeSheet();kiListe()}})}
 async function kiStart(art,label,calls,exp,meta={}){if(job||sendet){toast('Warte kurz, die KI arbeitet noch');return false}if(!Sync.an()){shSync();return false}
  sendet=true;try{const id=await Sync.KI.auftrag(calls);job={id,art,label,exp,t0:Date.now(),...meta};LS.set('job',job);draw();if(sheet&&sheet.kiRedraw)sheet.kiRedraw();warten();return true}
  catch(e){toast(e.message||'Der Auftrag kam nicht an');return false}finally{sendet=false}}
@@ -317,34 +355,35 @@ const KIF={'kein-zugriff':'Der OpenAI-Schlüssel darf dieses Modell nicht nutzen
 const AUF={
  woche(get,j){const ok=[],no=[];for(const k of j.tage){const o=get(j.teil[k]),l=o&&Array.isArray(o[k])?o[k].map(cleanDish).filter(Boolean).slice(0,5).map(d=>({...d,s:frist(d.s,d)})):[];
    if(l.length){S.sets[k]=l;S.seen[k]=(S.seen[k]||[]).concat(l.map(d=>d.n));if(S.pick[k]!==5)delete S.pick[k];ok.push(k)}else no.push(k)}
-  if(!ok.length)throw 0;return no.length?'Für '+no.join(', ')+' kam nichts. Dort auf „Neue Vorschläge“ tippen.':''},
+  if(!ok.length)throw 0;S.vsets=str(j.vorrat,2000);return no.length?'Für '+no.join(', ')+' kam nichts. Dort auf „Neue Vorschläge“ tippen.':''},
  tag(get,j){const o=get('d'),k=j.tag,l=o&&Array.isArray(o[k])?o[k].map(cleanDish).filter(Boolean).slice(0,5).map(d=>({...d,s:frist(d.s,d)})):[];if(!l.length)throw 0;S.sets[k]=l;S.seen[k]=(S.seen[k]||[]).concat(l.map(d=>d.n));if(S.pick[k]!==5)delete S.pick[k];return''},
  idee(get,j){const o=cleanDish(get('i'));if(!o)throw 0;S.own[j.tag]={...o,s:frist(o.s,o),own:true};S.pick[j.tag]=5;return''},
- liste(get,j){const a=get('l'),b=get('r');if(!a)throw 0;const r=cleanRes({...a,listen:ordne(pruefListe(a.artikel)),rezepte:b&&b.rezepte,key:j.key,at:Date.now()});if(!r||!r.listen.length||(j.rez&&r.listen.reduce((n,l)=>n+l.kat.reduce((m,c)=>m+c.items.length,0),0)<8))throw 0;for(const x of r.rezepte){const d=x.tag&&S.ab[x.tag]==='k'&&picked(x.tag);if(d){x.name=d.n;x.bis=frist(x.bis,d)}}
+ liste(get,j){const a=get('l'),b=get('r');if(!a)throw 0;const r=cleanRes({...a,listen:ordne(pruefListe(a.artikel,b&&b.rezepte)),rezepte:b&&b.rezepte,key:j.key,at:Date.now()});if(!r||!r.listen.length||(j.rez&&r.listen.reduce((n,l)=>n+l.kat.reduce((m,c)=>m+c.items.length,0),0)<8))throw 0;for(const x of r.rezepte){const d=x.tag&&S.ab[x.tag]==='k'&&picked(x.tag);if(d){x.name=d.n;x.bis=frist(x.bis,d)}}
   for(const x of r.rezepte){const f=S.favs.find(f=>f.n===x.name);if(f)f.rez={zutaten:x.zutaten,schritte:x.schritte}}S.res=r;return b||!j.rez?'':'Die Liste ist da, die Rezepte fehlen. Erstell sie bei Bedarf nochmal.'}};
 function kiWoche(tage){tage=tage.filter(k=>S.ab[k]==='k');if(!tage.length)return;const h=Math.ceil(tage.length/2),A=tage.slice(0,h),B=tage.slice(h),ex=Object.values(S.seen).flat(),teil={};
  const calls=[{key:'w1',system:SYS,prompt:dishPrompt(A,ex),max:8000,schema:sTage(A)}];A.forEach(k=>teil[k]='w1');
  if(B.length){calls.push({key:'w2',system:SYS,prompt:dishPrompt(B,ex.concat(['Vermeide außerdem Gerichte, die zu '+A.join(', ')+' passen würden, nimm andere Küchen'])),max:8000,schema:sTage(B)});B.forEach(k=>teil[k]='w2')}
- kiStart('woche','Die KI sucht Gerichte für eure Woche',calls,40,{tage,teil})}
+ kiStart('woche','Die KI sucht Gerichte für eure Woche',calls,40,{tage,teil,vorrat:S.vorrat})}
 function kiTag(k){kiStart('tag','Neue Vorschläge für '+WDL[k],[{key:'d',system:SYS,prompt:dishPrompt([k],Object.values(S.seen).flat()),max:5000,schema:sTage([k])}],30,{tag:k})}
 function kiIdee(k){const p=REGELN+prefText()+vctx(k)+'\nFür '+WDL[k]+(doubled(k)?' (doppelte Menge, muss sich aufwärmen lassen)':'')+' gibt es diese eigene Idee: "'+S.ideas[k]+'". Mach daraus genau ein konkretes Abendessen nur für diesen einen Tag, das alle Regeln erfüllt. Verstößt die Idee gegen eine Regel, pass sie an (z. B. Salami durch Hähnchen, Sahne durch Creme Vega) und schreib das kurz in "hinweis", sonst bleibt "hinweis" leer.\n'+FELD()+'\nAntworte als JSON-Objekt: '+FORM(k).slice(0,-1)+',"hinweis":""}';
  kiStart('idee','Die KI sucht ein Rezept zu deiner Idee',[{key:'i',system:SYS,prompt:p,max:3000,schema:sDish({hinweis:T_})}],25,{tag:k})}
 function kiListe(){const ab=K.map(k=>S.ab[k]==='w'?k+': auswärts, nichts kochen':S.ab[k]==='r'?k+': Reste vom Vortag':picked(k)?k+': '+picked(k).n+(doubled(k)?' (doppelte Menge, 4 Portionen)':' (2 Portionen)'):k+': kein Abendessen planen').join('\n');
- const zu=K.filter(k=>picked(k)&&picked(k).vu.length).map(k=>k+' nutzt '+picked(k).vu.join(', ')).join('; ')||'nichts';
+ const P=plan(),zu=K.filter(k=>(P.tag[k]||[]).length).map(k=>k+': '+P.tag[k].map(x=>x.v.m?mng(x.soll,x.v)+(x.neu<=0?' (alles aus Vorrat, nichts kaufen)':' ('+nurM(x.ist,x.v)+' aus Vorrat, '+nurM(x.neu,x.v)+' kaufen)'):x.v.n+(x.ist?' (aus Vorrat, nichts kaufen)':' (neu kaufen)')).join(', ')).join('; ')||'nichts';
+ const rest=P.it.filter(v=>v.rest>0.001).map(v=>mng(v.m?v.rest:0,v)).join(', ')||'nichts';
  const we=['Sa','So'].filter(d=>!(S.skipSa&&K[0]===d));
  const base=REGELN+'\n\nWoche ab '+dlabel(0)+'.\nAbendessen:\n'+ab+'\n\nFeste Mahlzeiten: Frühstück Mo–Fr für beide zum Mitnehmen: je 80 g Haferflocken, ~15 g Walnusskerne und Obst ('+(S.obst.join(', ')||'saisonal passend wählen')+'); Person A ~150 g normaler Joghurt, Person B ~150 g Soja-Joghurtalternative. Person A zusätzlich Mo–Fr 1 Aufbackbrötchen mit Nutella. '+(we.join(' und ')||'Kein Tag')+' gemeinsames Frühstück mit 2 Aufbackbrötchen pro Person und Tag, Belag: '+(S.belag.join(', ')||'nach Wahl')+'; das ersetzt am Wochenende das Mittagessen.'+(S.skipSa?' Das Frühstück am '+K[0]+' entfällt.':'')+(S.mittag.length?' Mittag Mo–Fr für beide, 10 Portionen gleichmäßig verteilt auf: '+S.mittag.join(', ')+'.':' Mittag Mo–Fr wird nicht geplant.')
-  +'\nAnmerkung: '+(S.note||'keine')+'\nVorrat zuhause: '+(S.vorrat||'nichts')+'. Davon wird verbraucht: '+zu+'. Jeden Vorrat nur einmal abziehen; bei unklarer Menge 1 Packung annehmen.'
+  +'\nAnmerkung: '+(S.note||'keine')+'\nVorrat für die Abendessen: '+zu+'. Kaufe davon nur, was hier als „kaufen“ steht. Übriger Vorrat: '+rest+'; zieh ihn nur ab, wenn er für Frühstück, Mittag oder ein anderes Rezept gebraucht wird.'
   +'\nGrundvorrat und Haushalt: alles ist da AUSSER '+(S.fehlt.join(', ')||'nichts')+'. Das ist da und kommt NICHT auf die Liste, auch wenn ein Rezept es braucht: '+daheim().join(', ')+'. Zusätzlich auf die Liste: '+(S.extra||'nichts')+'.';
  const pL=base+'\n\nEinkaufsliste: Mengen über alle Mahlzeiten addieren, Vorrat abziehen, auf übliche Packungsgrößen runden, bei Brötchen den Zweck dazuschreiben, kein Artikel doppelt, Mengen kurz (z. B. "2 × 400 g"). Läden: "Aldi" für alles, was es dort üblicherweise gibt; "Kaufland" nur für Artikel, die es bei Aldi nicht sicher gibt. Frisches Hähnchen für den dritten Tag ('+K[2]+') und später direkt einfrieren.\nSchreib in "fuer" ganz kurz wofür, z. B. "Sa, Mi", "Frühstück Mo–Fr", "Mittag", "Grundvorrat", "Haushalt"; nie „Person A“ oder „Person B“. Geh nacheinander durch: jede Zutat jedes Rezepts, Frühstück Mo–Fr, Wochenende, Mittag, alles unter „AUSSER“, die Zusatzwünsche und die Anmerkung. Nichts davon darf fehlen, außer es ist vorhanden. Kosten als Spanne in Euro nach Aldi- und Kaufland-Preisen, höchstens 5 Hinweise zur Haltbarkeit. Antworte als JSON.'+(chosen().length?'\n\nDie Rezepte dieser Woche, aus deren Zutaten die Liste entsteht:':'')+'';
- const pR=REGELN+'\nAbendessen:\n'+ab+'\nVerbrauchter Vorrat: '+zu+'.\n\nSchreib für jedes geplante Abendessen ein Kurzrezept mit genauen Mengen für die angegebenen Portionen, 3–4 knappe Schritte. Übernimm den Gerichtnamen wörtlich. Antworte als JSON-Objekt: {"rezepte":[{"tag":"'+K[0]+'","bis":"'+K[1]+'","name":"Gerichtname","min":45,"p":42,"portionen":2,"zutaten":"Zutaten mit Mengen in einer Zeile","schritte":["Schritt"]}]}; bis = spätester Wochentag ('+K.join(', ')+'), an dem man es mit am Einkaufstag gekauften frischen Zutaten ohne Einfrieren kochen sollte.';
+ const pR=REGELN+'\nAbendessen:\n'+ab+'\nZutaten, die im Vorrat sind, mit der Menge, die das Rezept genau so verwenden soll: '+zu+'.\n\nSchreib für jedes geplante Abendessen ein Kurzrezept mit genauen Mengen für die angegebenen Portionen, 3–4 knappe Schritte. Übernimm den Gerichtnamen wörtlich. Schreib im Rezept nichts über Vorrat oder Kaufen. Antworte als JSON-Objekt: {"rezepte":[{"tag":"'+K[0]+'","bis":"'+K[1]+'","name":"Gerichtname","min":45,"p":42,"portionen":2,"zutaten":"Zutaten mit Mengen in einer Zeile","schritte":["Schritt"]}]}; bis = spätester Wochentag ('+K.join(', ')+'), an dem man es mit am Einkaufstag gekauften frischen Zutaten ohne Einfrieren kochen sollte.';
  kiStart('liste','Die KI schreibt Rezepte und Liste',[{key:'l',system:SYS,prompt:pL,max:12000,denk:'medium',schema:sListe(),...(chosen().length?{nach:'r'}:{})},...(chosen().length?[{key:'r',system:SYS,prompt:pR,max:10000,schema:sRez()}]:[])],85,{key:listKey(),rez:!!chosen().length})}
 
 /* ---------- Hauptknopf: Liste erstellen und in Erinnerungen ---------- */
 function hauptknopf(){if(job){toast(job.label+' …');return}
  if(!chosen().length&&!S.fehlt.length&&!S.extra.trim()){toast('Wähl zuerst mindestens ein Abendessen');go('Woche');return}
  const r=S.res;if(r&&r.key===listKey()){shListe();return}
- if(!r){kiListe();return}
- openSheet('Woche hat sich geändert',`<p class="hint">Seit der letzten Liste wurde etwas an Gerichten, Vorrat oder Grundvorrat geändert.</p><button class="ib acc w" id="lN" style="margin-top:14px">Liste neu erstellen</button><button class="ib w" id="lA" style="margin-top:8px">Alte Liste nehmen</button>`,el=>{$('#lN',el).onclick=()=>{closeSheet();kiListe()};$('#lA',el).onclick=()=>shListe()})}
+ if(!r){vorListe();return}
+ openSheet('Woche hat sich geändert',`<p class="hint">Seit der letzten Liste wurde etwas an Gerichten, Vorrat oder Grundvorrat geändert.</p><button class="ib acc w" id="lN" style="margin-top:14px">Liste neu erstellen</button><button class="ib w" id="lA" style="margin-top:8px">Alte Liste nehmen</button>`,el=>{$('#lN',el).onclick=vorListe;$('#lA',el).onclick=()=>shListe()})}
 function remLines(){const c=v=>String(v||'').replace(/[|\n\r]+/g,' ').trim();return S.res.listen.flatMap(l=>l.kat.flatMap(k=>k.items.map(x=>c(x[0])+(x[1]?' – '+c(x[1]):'')+'|'+[c(l.laden),c(k.name),x[2]?'für '+c(x[2]):''].filter(Boolean).join(' · '))))}
 function shListe(){const r=S.res;if(!r)return;const n=nItems();
  openSheet('In Erinnerungen übernehmen',`<div class="box">${r.listen.map(l=>`<div class="kv"><span>${esc(l.laden)}</span><b>${l.kat.reduce((b,c)=>b+c.items.length,0)} Artikel</b></div>`).join('')}${r.kosten.gesamt?`<div class="kv"><span>Kosten etwa</span><b>${esc(r.kosten.gesamt)}</b></div>`:''}</div>
@@ -355,7 +394,7 @@ function shListe(){const r=S.res;if(!r)return;const n=nItems();
   $('#lGo',el).onclick=async()=>{const t=remLines().join('\n');let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){}
    if(!ok){openSheet('Liste kopieren',`<p class="hint">Text markieren, kopieren und danach den Kurzbefehl „${SCN}“ starten.</p><textarea class="sel" id="lT" readonly style="min-height:200px;margin-top:8px">${esc(t)}</textarea>`,()=>$('#lT').select());return}
    S.res.sent=Date.now();save();closeSheet();draw();location.href=SCURL};
-  $('#lNeu',el).onclick=()=>{closeSheet();kiListe()};$('#lHilfe',el).onclick=shKurz})}
+  $('#lNeu',el).onclick=vorListe;$('#lHilfe',el).onclick=shKurz})}
 
 /* ---------- PDF (jsPDF liegt im Repository, kein CDN) ---------- */
 let pdfLib=null;
