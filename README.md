@@ -12,7 +12,7 @@ Web-App für den Wocheneinkauf zu zweit: https://benediktcohaupt.github.io/woche
 iPhone: Seite in Safari öffnen, Share → „Add to Home Screen“.
 
 ## Verbindung und KI
-Die Vorschläge kommen von **GitHub Models** (in GitHub Pro enthalten, kein eigener API-Schlüssel). Die App legt einen Auftrag im privaten Repository `wocheneinkauf-daten` ab, eine GitHub Action beantwortet ihn. Dein Stand wird dort im Zweig `sync` in `state.json` gespeichert.
+Die Vorschläge kommen von ChatGPT über die OpenAI-API (`gpt-6-luna`, Abrechnung über eigenes Guthaben). Die App legt einen Auftrag im privaten Repository `wocheneinkauf-daten` ab, eine GitHub Action beantwortet ihn. Der OpenAI-Schlüssel liegt dort als Secret `OPENAI_API_KEY`, nie in der App. Dein Stand wird dort im Zweig `sync` in `state.json` gespeichert.
 
 Zugangsschlüssel (legst du selbst an, die App zeigt ihn nie an):
 1. https://github.com/settings/personal-access-tokens/new
@@ -25,4 +25,4 @@ Zugangsschlüssel (legst du selbst an, die App zeigt ihn nie an):
 Get Clipboard → Split Text by New Lines → Repeat with Each → Split Text (Repeat Item) by Custom `|` → Get Item from List (First Item / Last Item) → Add New Reminder (Titel = First Item, List = Gemeinsam Einkaufen, Notes = Last Item).
 
 ## Technik
-Eine Seite ohne Build: `index.html`, `app.js`, `sync.js`, `sw.js`, `lib/jspdf.umd.min.js` (jsPDF 2.5.1, lokal ausgeliefert). Siehe `SECURITY.md`.
+Eine Seite ohne Build: `index.html`, `app.js`, `sync.js`, `sw.js`, `lib/jspdf.umd.min.js` (jsPDF 4.2.1, lokal ausgeliefert). Siehe `SECURITY.md`.

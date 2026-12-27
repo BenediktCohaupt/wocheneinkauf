@@ -1,5 +1,5 @@
 /* Abgleich und KI über dein privates GitHub-Repository "wocheneinkauf-daten".
-   Zweig "sync": state.json (dein Stand) und ki/ (Aufträge an GitHub Models, erledigt von einer Action).
+   Zweig "sync": state.json (dein Stand) und ki/ (Aufträge an ChatGPT, erledigt von einer Action).
    Zusammengeführt wird je Eintrag: "basis" ist der zuletzt abgeglichene Stand, was lokal davon abweicht,
    ist eine eigene Änderung und gewinnt; der Rest kommt vom Server. */
 'use strict';
@@ -50,7 +50,7 @@ const Sync=(()=>{
  const KI={
   async auftrag(calls){if(!an())throw new Error('Erst unter Optionen mit GitHub verbinden.');await zweig();
    const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-   const r=await gh(`/contents/ki/a-${id}.json`,{method:'PUT',body:JSON.stringify({message:'KI-Auftrag '+id,branch:BR,content:b64e(JSON.stringify({v:1,id,calls}))})});
+   let r;for(let t=0;t<4;t++){r=await gh(`/contents/ki/a-${id}.json`,{method:'PUT',body:JSON.stringify({message:'KI-Auftrag '+id,branch:BR,content:b64e(JSON.stringify({v:1,id,calls}))})});if(r.status!==409)break;await new Promise(z=>setTimeout(z,700*(t+1)))}
    if(!r.ok)throw fehler(r.status);return id},
   /* null = noch nicht fertig */
   async abholen(id){if(!/^[a-z0-9]{6,32}$/.test(id))throw new Error('ungültiger Auftrag');const r=await gh(`/contents/ki/r-${id}.json?ref=${BR}`);if(r.status===404)return null;if(!r.ok)throw fehler(r.status);

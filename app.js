@@ -226,7 +226,7 @@ function dOpt(){const p=Object.values(S.prefs.p),st=Sync.stand();
  <h3 class="g">Erinnerungen</h3><div class="box"><button class="li" id="o5"><span class="t"><b>Kurzbefehl „${SCN}“</b><small>Schreibt die Liste in „Gemeinsam Einkaufen“</small></span>${ic('r')}</button></div>
  <h3 class="g">Daten</h3><div class="box"><button class="li" id="o6"><span class="t"><b>Verbindung zu GitHub</b><small>${Sync.an()?esc(Sync.cfg().repo):'Für KI-Vorschläge und Abgleich nötig'}</small></span>${ic('r')}</button>
   <button class="li" id="o7"><span class="t"><b>Sicherung kopieren</b><small>Alles als Text</small></span>${ic('r')}</button><button class="li" id="o8"><span class="t"><b>Sicherung einfügen</b><small>Auf neuem Gerät wiederherstellen</small></span>${ic('r')}</button></div>
- <details><summary>So entstehen die Vorschläge</summary><div><p class="hint">Die App legt einen Auftrag in deinem privaten Repository ab. Eine GitHub Action fragt damit GitHub Models (GPT-4.1, in GitHub Pro enthalten) und legt die Antwort zurück. Das dauert meist 30 bis 60 Sekunden. Es gibt ein Tageslimit; ist es erreicht, nimmt die Action ein kleineres Modell.</p></div></details>
+ <details><summary>So entstehen die Vorschläge</summary><div><p class="hint">Die App legt einen Auftrag in deinem privaten Repository ab. Eine GitHub Action fragt damit ChatGPT über die OpenAI-API (gpt-6-luna) und legt die Antwort zurück. Dein OpenAI-Schlüssel liegt als Secret im Repository, die App sieht ihn nie.</p></div></details>
  <button class="ib red w hold" id="o9" style="margin-top:22px"><span>Halten: Neue Woche starten</span></button>
  <p class="hint" style="margin:8px 4px 0">Löscht Auswahl, Vorrat und Liste. Vorlieben und Favoriten bleiben.</p></div>`;
  $('#o1').onclick=shStart;$('#o2').onclick=shWunsch;$('#o3').onclick=shPrefs;$('#o5').onclick=shKurz;$('#o6').onclick=shSync;
@@ -253,7 +253,8 @@ function shSync(){const c=Sync.cfg();openSheet('Verbindung zu GitHub',`<p><span 
  <label class="f" for="ghTok">Zugangsschlüssel (beginnt mit github_pat_)</label><input id="ghTok" type="password" maxlength="255" autocomplete="off" placeholder="${Sync.an()?'Gespeichert':'github_pat_…'}">
  <div class="err" id="ghErr" role="alert"></div><button class="ib acc w" id="ghGo" style="margin-top:12px">${Sync.an()?'Neu verbinden':'Verbinden'}</button>
  ${Sync.an()?'<div class="btns"><button class="ib" id="ghNow">Jetzt abgleichen</button><button class="ib" id="ghOff">Trennen</button></div>':''}
- <details><summary>Schlüssel erstellen</summary><div>${ext('https://github.com/settings/personal-access-tokens/new','GitHub öffnen','ib w')}<ul class="bul" style="margin-top:8px"><li>Token name: wocheneinkauf</li><li>Expiration: zum Beispiel ein Jahr</li><li>Repository access: Only select repositories, dann wocheneinkauf-daten</li><li>Permissions: Contents auf Read and write. Sonst nichts.</li></ul></div></details>`,()=>{
+ <details><summary>1. Zugangsschlüssel für GitHub</summary><div>${ext('https://github.com/settings/personal-access-tokens/new','GitHub öffnen','ib w')}<ul class="bul" style="margin-top:8px"><li>Token name: wocheneinkauf</li><li>Expiration: zum Beispiel ein Jahr</li><li>Repository access: Only select repositories, dann wocheneinkauf-daten</li><li>Permissions: Contents auf Read and write. Sonst nichts.</li></ul></div></details>
+ <details><summary>2. ChatGPT-Schlüssel für die Vorschläge</summary><div><p class="hint">Kommt nur ins Daten-Repository, nie in diese App.</p><ul class="bul" style="margin-top:8px"><li>Bei OpenAI Guthaben aufladen (mindestens 5 $) und Auto recharge ausgeschaltet lassen</li><li>Dort einen API key anlegen und kopieren</li><li>Auf GitHub als Secret mit dem Namen <b class="sel">OPENAI_API_KEY</b> einfügen</li></ul><div class="btns">${ext('https://platform.openai.com/api-keys','OpenAI öffnen')}${ext('https://github.com/BenediktCohaupt/wocheneinkauf-daten/settings/secrets/actions/new','Secret anlegen')}</div></div></details>`,()=>{
  $('#ghGo').onclick=()=>{const e=Sync.verbinde($('#ghUser').value.trim(),$('#ghRepo').value.trim(),$('#ghTok').value.trim());$('#ghErr').textContent=e||'';if(!e){closeSheet();draw()}};
  if($('#ghNow'))$('#ghNow').onclick=()=>Sync.hole();
  if($('#ghOff'))$('#ghOff').onclick=()=>{Sync.trenne();closeSheet();draw();toast('Getrennt. Ohne Verbindung gibt es keine Vorschläge.')}})}
@@ -270,9 +271,10 @@ const FELD=()=>`t = H (Hähnchen/Pute), F (Fisch/Meeresfrüchte) oder V (vegetar
 function dishPrompt(days,ex){return REGELN+prefText()+vctx(days.length===1?days[0]:null)+(S.wunsch?'\nWünsche diese Woche: '+S.wunsch+'.':'')
  +'\nJe Abend höchstens 2 Gerichte mit t=H und höchstens 1 mit t=F, der Rest vegetarisch.\nSchlage je 5 Abendessen vor für: '+days.map(k=>k+' ('+WDL[k]+(['Sa','So'].includes(k)?', Wochenende':', schnell')+', Schwerpunkt '+FOCUS[(K.indexOf(k)+datum(0).getDate())%7]+' aber nicht nur'+(doubled(k)?', doppelte Menge für Reste am nächsten Abend, muss sich aufwärmen lassen':'')+')').join('; ')+'.'
  +' Kein Gericht doppelt'+(ex.length?'; nicht diese: '+ex.slice(-40).join('; '):'')+'.\n'+FELD()+'\nAntworte als JSON-Objekt mit genau diesen Schlüsseln: '+days.map(k=>`"${k}":[5 Gerichte]`).join(', ')+'. Ein Gericht sieht so aus: '+FORM(days[0])}
-async function kiStart(art,label,calls,exp,meta={}){if(job){toast('Warte kurz, die KI arbeitet noch');return false}if(!Sync.an()){shSync();return false}
- try{const id=await Sync.KI.auftrag(calls);job={id,art,label,exp,t0:Date.now(),...meta};LS.set('job',job);draw();if(sheet&&sheet.kiRedraw)sheet.kiRedraw();warten();return true}
- catch(e){toast(e.message||'Der Auftrag kam nicht an');return false}}
+let sendet=false;
+async function kiStart(art,label,calls,exp,meta={}){if(job||sendet){toast('Warte kurz, die KI arbeitet noch');return false}if(!Sync.an()){shSync();return false}
+ sendet=true;try{const id=await Sync.KI.auftrag(calls);job={id,art,label,exp,t0:Date.now(),...meta};LS.set('job',job);draw();if(sheet&&sheet.kiRedraw)sheet.kiRedraw();warten();return true}
+ catch(e){toast(e.message||'Der Auftrag kam nicht an');return false}finally{sendet=false}}
 let wt=0,pt=0;
 function warten(){clearTimeout(wt);clearInterval(pt);if(!job)return;
  pt=setInterval(()=>{if(!job)return clearInterval(pt);const v=Math.round(fortschritt()*100);$$('.kpc').forEach(e=>e.textContent=v+' %');$$('.kpb').forEach(e=>e.style.width=v+'%');$$('.kst').forEach(e=>e.textContent=stufe());$('#tbList').style.setProperty('--p',fortschritt())},500);
@@ -285,8 +287,9 @@ function fertig(d,fehler){const j=job;job=null;LS.set('job',null);clearInterval(
  if(!d){toast(fehler||'Da ist etwas schiefgelaufen');draw();if(sheet&&sheet.kiRedraw)sheet.kiRedraw();return}
  const R=d.results||{},fail=Object.values(R).find(x=>!x.ok),get=k=>{const x=R[k];if(!x||!x.ok)return null;try{return pj(x.text)}catch(e){return null}};
  let msg='';try{msg=AUF[j.art](get,j)||''}catch(e){msg='Die Antwort der KI war unvollständig. Bitte nochmal versuchen.'}
- if(fail&&!msg)msg=/429|limit/i.test(fail.err)?'Tageslimit von GitHub Models erreicht. Morgen geht es wieder.':'Ein Teil kam nicht zurück: '+fail.err;
- S=cleanS(S);save();draw();if(sheet&&sheet.kiRedraw)sheet.kiRedraw();if(msg)toast(msg);if(j.art==='liste'&&!msg)shListe()}
+ if(fail)msg=KIF[String(fail.err).split(' ')[0]]||msg||'Ein Teil kam nicht zurück. Bitte nochmal versuchen.';
+ S=cleanS(S);save();draw();if(sheet&&sheet.kiRedraw)sheet.kiRedraw();if(msg)toast(msg);else if(j.art==='liste'){if(sheet)toastAct('Die Einkaufsliste ist fertig','Öffnen',shListe);else shListe()}}
+const KIF={'kein-schluessel':'Im Daten-Repository fehlt das Secret OPENAI_API_KEY.','schluessel-ungueltig':'Der OpenAI-Schlüssel ist ungültig. Leg im Daten-Repository einen neuen an.','guthaben-leer':'Das OpenAI-Guthaben ist aufgebraucht.','zeitlimit':'ChatGPT hat zu lange gebraucht. Bitte nochmal versuchen.','zu-lang':'Die Antwort war zu lang. Bitte nochmal versuchen.'};
 const AUF={
  woche(get,j){const ok=[],no=[];for(const k of j.tage){const o=get(j.teil[k]),l=o&&Array.isArray(o[k])?o[k].map(cleanDish).filter(Boolean).slice(0,5):[];
    if(l.length){S.sets[k]=l;S.seen[k]=(S.seen[k]||[]).concat(l.map(d=>d.n));if(S.pick[k]!==5)delete S.pick[k];ok.push(k)}else no.push(k)}
@@ -294,14 +297,14 @@ const AUF={
  tag(get,j){const o=get('d'),k=j.tag,l=o&&Array.isArray(o[k])?o[k].map(cleanDish).filter(Boolean).slice(0,5):[];if(!l.length)throw 0;S.sets[k]=l;S.seen[k]=(S.seen[k]||[]).concat(l.map(d=>d.n));if(S.pick[k]!==5)delete S.pick[k];return''},
  idee(get,j){const o=cleanDish(get('i'));if(!o)throw 0;S.own[j.tag]={...o,own:true};S.pick[j.tag]=5;return''},
  liste(get,j){const a=get('l'),b=get('r');if(!a)throw 0;const r=cleanRes({...a,rezepte:b&&b.rezepte,key:j.key,at:Date.now()});if(!r||!r.listen.length)throw 0;
-  for(const x of r.rezepte){const f=S.favs.find(f=>f.n===x.name);if(f)f.rez={zutaten:x.zutaten,schritte:x.schritte}}S.res=r;return b?'':'Die Liste ist da, die Rezepte fehlen. Erstell sie bei Bedarf nochmal.'}};
+  for(const x of r.rezepte){const f=S.favs.find(f=>f.n===x.name);if(f)f.rez={zutaten:x.zutaten,schritte:x.schritte}}S.res=r;return b||!j.rez?'':'Die Liste ist da, die Rezepte fehlen. Erstell sie bei Bedarf nochmal.'}};
 function kiWoche(tage){tage=tage.filter(k=>S.ab[k]==='k');if(!tage.length)return;const h=Math.ceil(tage.length/2),A=tage.slice(0,h),B=tage.slice(h),ex=Object.values(S.seen).flat(),teil={};
- const calls=[{key:'w1',model:'openai/gpt-4.1-mini',system:SYS,prompt:dishPrompt(A,ex),max:3200,temp:.9}];A.forEach(k=>teil[k]='w1');
- if(B.length){calls.push({key:'w2',model:'openai/gpt-4.1-mini',system:SYS,prompt:dishPrompt(B,ex.concat(['Vermeide außerdem Gerichte, die zu '+A.join(', ')+' passen würden, nimm andere Küchen'])),max:3200,temp:.9});B.forEach(k=>teil[k]='w2')}
+ const calls=[{key:'w1',system:SYS,prompt:dishPrompt(A,ex),max:8000}];A.forEach(k=>teil[k]='w1');
+ if(B.length){calls.push({key:'w2',system:SYS,prompt:dishPrompt(B,ex.concat(['Vermeide außerdem Gerichte, die zu '+A.join(', ')+' passen würden, nimm andere Küchen'])),max:8000});B.forEach(k=>teil[k]='w2')}
  kiStart('woche','Die KI sucht Gerichte für eure Woche',calls,40,{tage,teil})}
-function kiTag(k){kiStart('tag','Neue Vorschläge für '+WDL[k],[{key:'d',model:'openai/gpt-4.1-mini',system:SYS,prompt:dishPrompt([k],Object.values(S.seen).flat()),max:1800,temp:1}],30,{tag:k})}
+function kiTag(k){kiStart('tag','Neue Vorschläge für '+WDL[k],[{key:'d',system:SYS,prompt:dishPrompt([k],Object.values(S.seen).flat()),max:5000}],30,{tag:k})}
 function kiIdee(k){const p=REGELN+prefText()+vctx(k)+'\nFür '+WDL[k]+(doubled(k)?' (doppelte Menge, muss sich aufwärmen lassen)':'')+' gibt es diese eigene Idee: "'+S.ideas[k]+'". Mach daraus ein konkretes Abendessen, das alle Regeln erfüllt. Verstößt die Idee gegen eine Regel, pass sie an (z. B. Salami durch Hähnchen, Sahne durch Creme Vega) und schreib das kurz in "hinweis", sonst bleibt "hinweis" leer.\n'+FELD()+'\nAntworte als JSON-Objekt: '+FORM(k).slice(0,-1)+',"hinweis":""}';
- kiStart('idee','Die KI sucht ein Rezept zu deiner Idee',[{key:'i',model:'openai/gpt-4.1-mini',system:SYS,prompt:p,max:800,temp:.5}],25,{tag:k})}
+ kiStart('idee','Die KI sucht ein Rezept zu deiner Idee',[{key:'i',system:SYS,prompt:p,max:3000}],25,{tag:k})}
 function kiListe(){const ab=K.map(k=>S.ab[k]==='w'?k+': auswärts, nichts kochen':S.ab[k]==='r'?k+': Reste vom Vortag':picked(k)?k+': '+picked(k).n+(doubled(k)?' (doppelte Menge, 4 Portionen)':' (2 Portionen)'):k+': kein Abendessen planen').join('\n');
  const zu=K.filter(k=>picked(k)&&picked(k).vu.length).map(k=>k+' nutzt '+picked(k).vu.join(', ')).join('; ')||'nichts';
  const we=['Sa','So'].filter(d=>!(S.skipSa&&K[0]===d));
@@ -310,7 +313,7 @@ function kiListe(){const ab=K.map(k=>S.ab[k]==='w'?k+': auswärts, nichts kochen
   +'\nGrundvorrat und Haushalt: alles ist da AUSSER '+(S.fehlt.join(', ')||'nichts')+'. Vorhandenes NICHT auf die Liste. Typische Vorratsschrank-Zutaten der Gerichte ('+(gzAll().join(', ')||'keine')+') gelten als vorhanden, außer sie stehen bei „außer“. Zusätzlich auf die Liste: '+(S.extra||'nichts')+'.';
  const pL=base+'\n\nEinkaufsliste: Mengen über alle Mahlzeiten addieren, Vorrat abziehen, auf übliche Packungsgrößen runden, bei Brötchen den Zweck dazuschreiben, kein Artikel doppelt, Mengen kurz (z. B. "2 × 400 g"). Läden: "Aldi" mit Kategorien in dieser Reihenfolge: Obst und Gemüse, Brot und Backwaren, Kühlregal, Fleisch und Fisch, Tiefkühl, Trockenwaren und Konserven, Gewürze und Saucen, Snacks und Getränke, Haushalt und Drogerie (leere weglassen); "Kaufland" nur für Artikel, die es bei Aldi nicht sicher gibt. Frisches Hähnchen für den dritten Tag ('+K[2]+') und später direkt einfrieren.\nAntworte als JSON-Objekt: {"listen":[{"laden":"Aldi","kat":[{"name":"Obst und Gemüse","items":[["Süßkartoffeln","1 kg","Sa, Fr"]]}]}],"kosten":{"Aldi":"105–115 €","Kaufland":"8–10 €","gesamt":"115–125 €","hinweis":"ein Satz"},"haltbarkeit":["kurzer Hinweis"]}\nJeder Artikel: [Name, Menge, wofür]; wofür ganz kurz, z. B. "Sa, Mi", "Frühstück Mo–Fr", "Mittag", "Grundvorrat", "Haushalt". Kosten grob nach Aldi- und Kaufland-Preisen, höchstens 5 Hinweise zur Haltbarkeit.';
  const pR=REGELN+'\nAbendessen:\n'+ab+'\nVerbrauchter Vorrat: '+zu+'.\n\nSchreib für jedes geplante Abendessen ein Kurzrezept mit Mengen für die angegebenen Portionen, 3–4 knappe Schritte. Antworte als JSON-Objekt: {"rezepte":[{"tag":"'+K[0]+'","bis":"'+K[1]+'","name":"Gerichtname","min":45,"p":42,"portionen":2,"zutaten":"Zutaten mit Mengen in einer Zeile","schritte":["Schritt"]}]}; bis = spätester Wochentag ('+K.join(', ')+'), an dem man es mit am Einkaufstag gekauften frischen Zutaten ohne Einfrieren kochen sollte.';
- kiStart('liste','Die KI schreibt Liste und Rezepte',[{key:'l',model:'openai/gpt-4.1',system:SYS,prompt:pL,max:4000,temp:.3},{key:'r',model:'openai/gpt-4.1-mini',system:SYS,prompt:pR,max:3500,temp:.5}],55,{key:listKey()})}
+ kiStart('liste','Die KI schreibt Liste und Rezepte',[{key:'l',system:SYS,prompt:pL,max:12000},...(chosen().length?[{key:'r',system:SYS,prompt:pR,max:10000}]:[])],55,{key:listKey(),rez:!!chosen().length})}
 
 /* ---------- Hauptknopf: Liste erstellen und in Erinnerungen ---------- */
 function hauptknopf(){if(job){toast(job.label+' …');return}
