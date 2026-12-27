@@ -331,7 +331,7 @@ function dishPrompt(days,ex){return REGELN+prefText()+vctx(days.length===1?days[
  +' Kein Gericht doppelt'+(ex.length?'; nicht diese: '+ex.slice(-40).join('; '):'')+'.\n'+FELD()+'\nAntworte als JSON-Objekt mit genau diesen Schlüsseln: '+days.map(k=>`"${k}":[5 Gerichte]`).join(', ')+'. Ein Gericht sieht so aus: '+FORM(days[0])}
 let sendet=false;
 /* Vor der Liste: Gewürze, Saucen, Reis usw. der gewählten Gerichte kurz abfragen */
-function vorListe(){const gz=gzAll();if(!gz.length||!Sync.an()){kiListe();return}
+function vorListe(){const gz=gzAll();if(!gz.length||!Sync.an()){closeSheet();kiListe();return}
  openSheet('Kurz prüfen: Fehlt davon etwas?',`<p class="hint" style="margin-bottom:12px">Das brauchen eure Gerichte aus dem Schrank. Tippe an, was fehlt.</p>${chips(gz,S.fehlt,'data-gz','fe')}<button class="ib acc w" id="gzO" style="margin-top:16px">Liste erstellen</button>`,el=>{
   $$('[data-gz]',el).forEach(b=>b.onclick=()=>{toggle(S.fehlt,b.dataset.gz);b.setAttribute('aria-pressed',S.fehlt.includes(b.dataset.gz));save()});$('#gzO',el).onclick=()=>{closeSheet();kiListe()}})}
 async function kiStart(art,label,calls,exp,meta={}){if(job||sendet){toast('Warte kurz, die KI arbeitet noch');return false}if(!Sync.an()){shSync();return false}
