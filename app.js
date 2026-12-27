@@ -287,9 +287,9 @@ function fertig(d,fehler){const j=job;job=null;LS.set('job',null);clearInterval(
  if(!d){toast(fehler||'Da ist etwas schiefgelaufen');draw();if(sheet&&sheet.kiRedraw)sheet.kiRedraw();return}
  const R=d.results||{},fail=Object.values(R).find(x=>!x.ok),get=k=>{const x=R[k];if(!x||!x.ok)return null;try{return pj(x.text)}catch(e){return null}};
  let msg='';try{msg=AUF[j.art](get,j)||''}catch(e){msg='Die Antwort der KI war unvollständig. Bitte nochmal versuchen.'}
- if(fail)msg=KIF[String(fail.err).split(' ')[0]]||msg||'Ein Teil kam nicht zurück. Bitte nochmal versuchen.';
+ if(fail)msg=KIF[/form-kein-sk/.test(fail.err)?'kein-sk':String(fail.err).split(' ')[0]]||msg||'Ein Teil kam nicht zurück. Bitte nochmal versuchen.';
  S=cleanS(S);save();draw();if(sheet&&sheet.kiRedraw)sheet.kiRedraw();if(msg)toast(msg);else if(j.art==='liste'){if(sheet)toastAct('Die Einkaufsliste ist fertig','Öffnen',shListe);else shListe()}}
-const KIF={'kein-schluessel':'Im Daten-Repository fehlt das Secret OPENAI_API_KEY.','schluessel-ungueltig':'Der OpenAI-Schlüssel ist ungültig. Leg im Daten-Repository einen neuen an.','guthaben-leer':'Das OpenAI-Guthaben ist aufgebraucht.','zeitlimit':'ChatGPT hat zu lange gebraucht. Bitte nochmal versuchen.','zu-lang':'Die Antwort war zu lang. Bitte nochmal versuchen.'};
+const KIF={'kein-zugriff':'Der OpenAI-Schlüssel darf dieses Modell nicht nutzen. Leg ihn mit vollen Rechten (All) neu an.','kein-sk':'Im Secret OPENAI_API_KEY steht kein OpenAI-Schlüssel. Er beginnt mit sk-.','kein-schluessel':'Im Daten-Repository fehlt das Secret OPENAI_API_KEY.','schluessel-ungueltig':'Der OpenAI-Schlüssel ist ungültig. Leg im Daten-Repository einen neuen an.','guthaben-leer':'Das OpenAI-Guthaben ist aufgebraucht.','zeitlimit':'ChatGPT hat zu lange gebraucht. Bitte nochmal versuchen.','zu-lang':'Die Antwort war zu lang. Bitte nochmal versuchen.'};
 const AUF={
  woche(get,j){const ok=[],no=[];for(const k of j.tage){const o=get(j.teil[k]),l=o&&Array.isArray(o[k])?o[k].map(cleanDish).filter(Boolean).slice(0,5):[];
    if(l.length){S.sets[k]=l;S.seen[k]=(S.seen[k]||[]).concat(l.map(d=>d.n));if(S.pick[k]!==5)delete S.pick[k];ok.push(k)}else no.push(k)}
