@@ -13,12 +13,23 @@ const Sync=(()=>{
 
  /* Zustand <-> flache Einträge (Tage einzeln, damit zwei Geräte verschiedene Tage ändern können) */
  const ord=x=>Array.isArray(x)?x.map(ord):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,ord(x[k])])):x;
- function flach(s){const f={};for(const[k,v]of Object.entries(s)){if(k==='ts')continue;if(TAGE.includes(k))for(const d in v)f[k+'/'+d]=JSON.stringify(ord(v[d]));else f[k]=JSON.stringify(ord(v))}return f}
- function tief(f){const s={};for(const m of TAGE)s[m]={};for(const[p,v]of Object.entries(f)){const i=p.indexOf('/');try{if(i<0)s[p]=JSON.parse(v);else{const m=p.slice(0,i);if(TAGE.includes(m))s[m][p.slice(i+1)]=JSON.parse(v)}}catch(e){}}return s}
+ /* Favoriten, Vorlieben und Fehlendes einzeln, damit beim Abgleich nichts verschwindet. Auswahl als Name, nicht als Platz. */
+ function flach(s){const f={},j=x=>JSON.stringify(ord(x));for(const[k,v]of Object.entries(s)){
+   if(k==='pick')for(const d in v)f['pick/'+d]=j(v[d]===5?5:((s.sets[d]||[])[v[d]]||{}).n);
+   else if(TAGE.includes(k))for(const d in v)f[k+'/'+d]=j(v[d]);
+   else if(k==='favs')for(const x of v)f['favs/'+x.n]=j(x);
+   else if(k==='fehlt')for(const x of v)f['fehlt/'+x]='1';
+   else if(k==='prefs'){for(const x in v.p)f['vorliebe/'+x]=j(v.p[x]);f['prefs/notes']=j(v.notes);f['prefs/done']=j(v.done)}
+   else f[k]=j(v)}return f}
+ function tief(f){const s={favs:[],fehlt:[],prefs:{p:{}}};for(const m of TAGE)s[m]={};for(const[p,v]of Object.entries(f)){const i=p.indexOf('/');try{const w=JSON.parse(v);if(i<0){s[p]=w;continue}const m=p.slice(0,i),r=p.slice(i+1);
+   if(TAGE.includes(m)){if(WD.includes(r))s[m][r]=w}else if(m==='favs')s.favs.push(w);else if(m==='fehlt')s.fehlt.push(r);else if(m==='vorliebe')s.prefs.p[r]=w;else if(m==='prefs'&&/^(notes|done)$/.test(r))s.prefs[r]=w}catch(e){}}return s}
  const leer=()=>flach(cleanS({}));
  const offen=()=>{const a=flach(S);return Object.keys({...a,...basis}).filter(k=>a[k]!==basis[k])};
- function misch(remote){const r=flach(cleanS(remote)),a=flach(S),n={...r};for(const k of offen())a[k]===undefined?delete n[k]:n[k]=a[k];
-  const neu=cleanS(tief(n)),b=flach(neu),gleich=Object.keys({...a,...b}).every(k=>a[k]===b[k]);setzBasis(r);if(gleich)return;S=neu;LS.set('state',S);
+ function misch(remote){const R=cleanS(remote),alt=S,r=flach(R),a=flach(S),n={...r};for(const k of offen())a[k]===undefined?delete n[k]:n[k]=a[k];
+  const neu=cleanS(tief(n));
+  /* Ein Gerät wählt, das andere holt neue Vorschläge: die Wahl bleibt als eigene Karte */
+  for(const k of WD){const w=n['pick/'+k]&&JSON.parse(n['pick/'+k]);if(typeof w!=='string'||neu.pick[k]!==undefined)continue;const d=[...(alt.sets[k]||[]),...(R.sets[k]||[])].find(x=>x.n===w);if(d&&alt.wid===R.wid){neu.own[k]={...d,own:true};neu.pick[k]=5}}
+  const b=flach(neu),gleich=Object.keys({...a,...b}).every(k=>a[k]===b[k]);setzBasis(r);if(gleich)return;S=neu;setK();LS.set('state',S);
   /* offene Eingaben nicht unter den Fingern neu zeichnen */
   const e=document.activeElement;if(!sheet&&!(e&&/INPUT|TEXTAREA/.test(e.tagName)))draw();else{head();spaet=true}}
  const setzBasis=b=>{basis=b;LS.set('basis',b)};
@@ -55,7 +66,7 @@ const Sync=(()=>{
   /* null = noch nicht fertig */
   async abholen(id){if(!/^[a-z0-9]{6,32}$/.test(id))throw new Error('ungültiger Auftrag');const r=await gh(`/contents/ki/r-${id}.json?ref=${BR}`);if(r.status===404)return null;if(!r.ok)throw fehler(r.status);
    let d=null;try{d=JSON.parse(b64d(r.j.content))}catch(e){}if(!d||d.v!==1||d.id!==id||!d.results||typeof d.results!=='object')throw new Error('Die Antwort war unlesbar.');
-   gh(`/contents/ki/r-${id}.json`,{method:'DELETE',body:JSON.stringify({message:'KI-Antwort abgeholt',branch:BR,sha:r.j.sha})}).catch(()=>{});return d}};
+   return{d,weg:()=>gh(`/contents/ki/r-${id}.json`,{method:'DELETE',body:JSON.stringify({message:'KI-Antwort abgeholt',branch:BR,sha:r.j.sha})}).catch(()=>{})}}};
 
  return{
   an,KI,flach,tief,stand:()=>zust,cfg:()=>({user:C.user,repo:C.repo}),
