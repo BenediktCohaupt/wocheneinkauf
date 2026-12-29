@@ -1,5 +1,5 @@
 /* Abgleich und KI über dein privates GitHub-Repository "wocheneinkauf-daten".
-   Zweig "sync": state.json (dein Stand) und ki/ (Aufträge an ChatGPT, erledigt von einer Action).
+   Zweig "sync": haushalt.json (Essensregeln, nur gelesen), state.json (dein Stand) und ki/ (Aufträge an ChatGPT, erledigt von einer Action).
    Zusammengeführt wird je Eintrag: "basis" ist der zuletzt abgeglichene Stand, was lokal davon abweicht,
    ist eine eigene Änderung und gewinnt; der Rest kommt vom Server. */
 'use strict';
@@ -46,6 +46,10 @@ const Sync=(()=>{
  const b64e=s=>{let o='';for(const b of new TextEncoder().encode(s))o+=String.fromCharCode(b);return btoa(o)},b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
  async function lies(){const r=await gh(`/contents/state.json?ref=${BR}`);if(r.status===404)return null;if(!r.ok)throw fehler(r.status);sha=r.j.sha;let d;try{d=JSON.parse(b64d(r.j.content))}catch(e){}
   if(!d||d.v!==1)throw new Error('state.json im Daten-Repository ist beschädigt');return d}
+ /* Haushaltsregeln: nur lesen, einmal je Öffnen */
+ let hGeladen=0;async function haushalt(){if(H&&Date.now()-hGeladen<6e5)return;const r=await gh(`/contents/haushalt.json?ref=${BR}`);if(r.status===404){if(!H)throw new Error('haushalt.json fehlt im Daten-Repository');return}if(!r.ok)throw fehler(r.status);
+  let d=null;try{d=JSON.parse(b64d(r.j.content))}catch(e){}if(!cleanH(d))throw new Error('haushalt.json im Daten-Repository ist beschädigt');hGeladen=Date.now();const neu=JSON.stringify(cleanH(d))!==JSON.stringify(H);if(!neu)return;setH(d);LS.set('haushalt',H);
+  const e=document.activeElement;if(!sheet&&!(e&&/INPUT|TEXTAREA/.test(e.tagName)))draw();else spaet=true}
  async function zweig(){const b=await gh('/branches/'+BR);if(b.ok)return;if(b.status!==404)throw fehler(b.status);
   const r=await gh('');if(!r.ok)throw fehler(r.status);const h=await gh('/git/ref/heads/'+encodeURIComponent(r.j.default_branch));if(!h.ok)throw fehler(h.status);
   const n=await gh('/git/refs',{method:'POST',body:JSON.stringify({ref:'refs/heads/'+BR,sha:h.j.object.sha})});if(!n.ok&&n.status!==422)throw fehler(n.status)}
@@ -71,10 +75,10 @@ const Sync=(()=>{
  return{
   an,KI,flach,tief,stand:()=>zust,cfg:()=>({user:C.user,repo:C.repo}),
   melde(){if(!an()||!offen().length)return;ui('busy','Wird gleich abgeglichen');clearTimeout(timer);timer=setTimeout(()=>nach(()=>sha?schreib():lies().then(d=>{if(d)misch(d);return schreib()})),1500)},
-  hole(neu){if(!an())return;ui('busy','Wird abgeglichen');return nach(async()=>{if(neu)await zweig();sha=null;const d=await lies();if(d)misch(d);await schreib()})},
+  hole(neu){if(!an())return;ui('busy','Wird abgeglichen');return nach(async()=>{if(neu)await zweig();sha=null;const d=await lies();if(d)misch(d);await schreib();await haushalt()})},
   verbinde(user,repo,tok){tok=tok||C.tok;if(!okUser(user))return'Prüfe den Benutzernamen.';if(!okRepo(repo))return'Prüfe den Namen des Repositorys.';if(!okTok(tok)||/^ghp_/.test(tok))return'Der Schlüssel beginnt mit github_pat_. Alte Schlüssel (ghp_) gelten für alle Repositorys und sind hier nicht erlaubt.';
    if(user!==C.user||repo!==C.repo)setzBasis(leer());C={user,repo,tok};LS.set('cfg',C);sha=null;this.hole(true);return''},
-  trenne(){C={};clearTimeout(timer);LS.set('cfg',{});setzBasis(leer());sha=null;ui('','Nicht verbunden: speichert nur auf diesem Gerät')},
+  trenne(){C={};clearTimeout(timer);LS.set('cfg',{});LS.set('haushalt',null);setH(null);setzBasis(leer());sha=null;ui('','Nicht verbunden: speichert nur auf diesem Gerät')},
   start(){const c=LS.get('cfg',{})||{};C={user:c.user,repo:c.repo,tok:c.tok};const b=LS.get('basis',null);basis=b&&typeof b==='object'?b:leer();if(an())this.hole();
    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')this.hole()});addEventListener('focusout',()=>setTimeout(()=>{const e=document.activeElement;if(spaet&&!sheet&&!(e&&/INPUT|TEXTAREA/.test(e.tagName))){spaet=false;draw()}},150));addEventListener('online',()=>this.hole())}}
 })();

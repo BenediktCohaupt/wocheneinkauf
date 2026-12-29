@@ -18,8 +18,11 @@ Die App selbst spricht nur mit `api.github.com` (CSP `connect-src`). Kein CDN, k
 - Liegt nur als Secret im privaten Daten-Repository. App und Zugangsschlüssel können ihn nicht lesen.
 - Wer den GitHub-Zugangsschlüssel stiehlt, könnte aber Aufträge starten und Guthaben verbrauchen. Deshalb Prepaid ohne automatisches Aufladen und das Tageslimit in der Action.
 
+## Persönliches
+- Dieses Repository ist öffentlich. Angaben zum Haushalt (Essensregeln, Gewohnheiten, Geräte) gehören nur in `haushalt.json` im privaten Daten-Repository.
+
 ## Prüfungen
-- Alles von außen (Speicher, Sync, Sicherung, KI-Antwort) läuft durch `cleanS()`/`cleanDish()`/`cleanRes()`: bekannte Felder, Längen und Zahlen begrenzt.
+- Alles von außen (Speicher, Sync, Sicherung, KI-Antwort) läuft durch `cleanS()`/`cleanDish()`/`cleanRes()`/`cleanH()`: bekannte Felder, Längen und Zahlen begrenzt.
 - Fremde Texte nur über `esc()` in die Seite.
 - Die Action prüft jeden Auftrag (`pruef()`), setzt keine Auftragstexte in die Shell, nutzt keine fremden Actions und nur `GITHUB_TOKEN` mit `contents: write`.
 

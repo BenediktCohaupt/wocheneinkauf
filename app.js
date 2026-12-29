@@ -16,19 +16,22 @@ const IC={b:'<path d="M19 12H5M11.500 5.500L5 12l6.500 6.500"/>',r:'<path d="M9 
  p:'<path d="M12 5v14M5 12h14"/>',d:'<path d="M12 4v11M7.500 10.500L12 15l4.500-4.500M5 20h14"/>',l:'<path d="M9 4h6v3H9zM6 6h12v14H6zM9 11h6M9 15h4"/>'};
 const ic=k=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
 
-/* ---------- Feste Regeln des Haushalts ---------- */
+/* ---------- Haushalt ----------
+   Regeln, Frühstück, Auswahllisten und Geräte stehen NICHT hier (öffentlich), sondern in haushalt.json im privaten
+   Daten-Repository. Ohne diese Datei startet kein KI-Auftrag. */
 const WD=['So','Mo','Di','Mi','Do','Fr','Sa'],WDL={So:'Sonntag',Mo:'Montag',Di:'Dienstag',Mi:'Mittwoch',Do:'Donnerstag',Fr:'Freitag',Sa:'Samstag'};
-const GRUND=[['Küche',[['Basics',['Zwiebeln','Knoblauch','Ingwer','Rapsöl','Olivenöl','Salz','Pfeffer','Eier','Mehl','Margarine','Zitronensaft','Gemüsebrühe']],['Frühstück und pflanzlich',['Haferflocken','Walnusskerne','Nutella','Sojamilch ungesüßt','Creme Vega']]]],
- ['Haushalt',[['Küche und Spülen',['Spültabs','Spülmittel','Schwämme','Küchenrolle','Mülltüten']],['Folien und Beutel',['Gefrierbeutel','Frischhaltefolie','Alufolie','Backpapier']],['Putzen und Wäsche',['Allzweckreiniger','Waschmittel']],['Bad',['Klopapier','Taschentücher']]]],
- ['Drogerie und Tier',[['Drogerie',['Zahnpasta','Duschgel','Shampoo','Deo']],['Tierbedarf',['Hundefutter','Leckerlis','Kotbeutel']]]]];
-const MITTAG=['Belegte Vollkornbrötchen','Yum Yum mit Ei','Kalte Hähnchen-Wraps','Kichererbsen-Thunfisch-Salat','Reste vom Vorabend','Hummus, Gemüsesticks, Fladenbrot','Eiersalat-Sandwich','Edamame und Reiswaffeln'];
-const OBST=['Äpfel','Bananen','Birnen','Clementinen','Kiwis','TK-Beeren'];
-const BELAG=['Hähnchenbrust-Aufschnitt','Hummus','Pflanzlicher Frischkäse','Eier','Avocado','Marmelade','Käse (nur Benedikt)','Nutella'];
+const KUECHE=['Zwiebeln','Knoblauch','Ingwer','Rapsöl','Olivenöl','Salz','Pfeffer','Eier','Mehl','Margarine','Zitronensaft','Gemüsebrühe'];
+let H=null,GRUND=[],MITTAG=[],OBST=[],BELAG=[],GER='',REGELN='';
+function cleanH(h){h=ob(h);if(h.v!==1||!str(h.regeln,4000).trim())return null;const l=(a,n=30)=>sarr(a,n,60);
+ return{v:1,regeln:str(h.regeln,4000),anpassen:str(h.anpassen,200),geraete:str(h.geraete,300),fruehstueck:str(h.fruehstueck,1500),fruehText:str(h.fruehText,300),grund:l(h.grund),tier:l(h.tier),mittag:l(h.mittag),obst:l(h.obst),belag:l(h.belag),
+  fest:(Array.isArray(h.fest)?h.fest:[]).slice(0,12).map(ob).map(f=>({name:str(f.name,60),alle:l(f.alle,5),eins:l(f.eins,5),ohne:l(f.ohne,5),frueh:!!f.frueh,abG:int(f.abG,0,99999),bereich:str(f.bereich,40),menge:str(f.menge,40),fuer:str(f.fuer,40)})).filter(f=>f.name&&f.alle.length)}}
+function setH(h){H=cleanH(h);const x=H||{grund:[],tier:[],mittag:[],obst:[],belag:[],geraete:'',regeln:''};MITTAG=x.mittag;OBST=x.obst;BELAG=x.belag;GER=x.geraete;REGELN=x.regeln;
+ GRUND=[['Küche',[['Basics',KUECHE],...(x.grund.length?[['Frühstück und mehr',x.grund]]:[])]],
+  ['Haushalt',[['Küche und Spülen',['Spültabs','Spülmittel','Schwämme','Küchenrolle','Mülltüten']],['Folien und Beutel',['Gefrierbeutel','Frischhaltefolie','Alufolie','Backpapier']],['Putzen und Wäsche',['Allzweckreiniger','Waschmittel']],['Bad',['Klopapier','Taschentücher']]]],
+  ['Drogerie',[['Drogerie',['Zahnpasta','Duschgel','Shampoo','Deo']],...(x.tier.length?[['Tierbedarf',x.tier]]:[])]]]}
 const PREFS=[['Beilagen',['Kartoffeln','Reis','Nudeln','Gnocchi','Süßkartoffeln','Couscous/Bulgur','Quinoa','Brot und Wraps','Linsen- oder Kichererbsennudeln']],['Gemüse',['Brokkoli','Paprika','Zucchini','Spinat','Karotten','Tomaten','Pilze','Blumenkohl','Rosenkohl','Kürbis','Erbsen','Grüne Bohnen','Aubergine','Lauch','Pak Choi','Spargel','Mais','Rotkohl']],['Eiweiß',['Hähnchen','Pute','Lachs','Weißfisch','Garnelen','Thunfisch','Tofu','Räuchertofu','Tempeh','Linsen','Kichererbsen','Bohnen','Eier']],['Küche',['Italienisch','Asiatisch','Indisch','Mexikanisch','Mediterran','Orientalisch','Hausmannskost']],['Geschmack',['Scharf','Cremig','Knusprig','Frisch und leicht','Deftig']]];
-const GER='Airfryer, Backofen, Herd, Waffeleisen, Raclette, Nudelmaschine (Handkurbel), Sandwichmaker, Reiskocher';
 const FOCUS=['asiatisch','mediterran','Hausmannskost','indisch','italienisch','mexikanisch','orientalisch'];
 const TN={H:'Hähnchen',F:'Fisch',V:'Vegetarisch'},TC={H:'o',F:'x',V:'g'};
-const REGELN='Haushalt mit 2 Personen. Regeln für alle gemeinsamen Gerichte: Fleisch nur Hähnchen/Pute oder Fisch/Meeresfrüchte, sonst vegetarisch; kein Rind, Schwein, Lamm, keine Wurst oder Speck. Laktosefrei über pflanzliche Alternativen (ungesüßte Sojamilch, Creme Vega statt Sahne/Schmand, Soja-Joghurtalternative, pflanzlicher Käse/Frischkäse, Margarine statt Butter; kein Halloumi, Feta, Paneer, Mozzarella oder Parmesan aus Milch). Jedes Abendessen proteinreich (mindestens 30 g Protein pro Portion). Mo–Fr höchstens 30 Minuten, Sa/So darf 60–90 Minuten dauern. Fisch unter der Woche nur als TK-Ware. Unter je 5 Vorschlägen mindestens 2 gemüsereiche Gerichte (mindestens 300 g Gemüse pro Portion, g=true). Pro Tag verschiedene Proteinquellen und Küchen. Großeinkauf am ersten Tag der Woche bei Aldi, was es dort nicht sicher gibt bei Kaufland.';
 const SYS='Du bist ein erfahrener Kochassistent für einen deutschen Haushalt. Du antwortest ausschließlich mit gültigem JSON ohne Text davor oder danach. Alle Texte auf Deutsch.';
 const SCN='Einkauf übernehmen',SCURL='shortcuts://run-shortcut?name='+encodeURIComponent(SCN)+'&input=clipboard';
 
@@ -62,10 +65,9 @@ function cleanRes(o){o=ob(o);if(!Array.isArray(o.listen))return null;
   key:str(o.key,40),at:int(o.at,0,9e15),sent:int(o.sent,0,9e15),vor:int(o.vor,0,9e15)}}
 function naechsterSa(){const n=new Date(),s=new Date(n);s.setDate(n.getDate()+(6-n.getDay()+7)%7);return iso(s)}
 function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-const MIG={'Belegte Vollkornbrötchen (Hähnchenaufschnitt, Hummus)':'Belegte Vollkornbrötchen','Hummus mit Gemüsesticks und Fladenbrot':'Hummus, Gemüsesticks, Fladenbrot','Eiersalat-Sandwich mit Soja-Joghurt':'Eiersalat-Sandwich'};
 function cleanS(s){s=ob(s);
  const o={v:1,wid:int(s.wid,0,9e15),start:okIso(s.start)?s.start:naechsterSa(),skipSa:!!s.skipSa,ab:{},sets:{},seen:{},pick:{},own:{},ideas:{},vorrat:str(s.vorrat,2000),vsets:str(s.vsets,2000),wunsch:str(s.wunsch,500),note:str(s.note,500),extra:str(s.extra,1000),
-  mittag:sarr(s.mittag,8,60).map(x=>MIG[x]||x),obst:sarr(s.obst,8,40),belag:sarr(s.belag,10,40),fehlt:sarr(s.fehlt,80,40),res:null,prefs:{p:{},notes:'',done:false},favs:[]};
+  mittag:sarr(s.mittag,8,60),obst:sarr(s.obst,8,40),belag:sarr(s.belag,10,40),fehlt:sarr(s.fehlt,80,40),res:null,prefs:{p:{},notes:'',done:false},favs:[]};
  const ab=ob(s.ab),sets=ob(s.sets),seen=ob(s.seen),pick=ob(s.pick),own=ob(s.own),ideas=ob(s.ideas);
  for(const k of WD){o.ab[k]=['k','r','w'].includes(ab[k])?ab[k]:'k';const l=(Array.isArray(sets[k])?sets[k]:[]).map(cleanDish).filter(Boolean).slice(0,5);if(l.length)o.sets[k]=l;
   const z=sarr(seen[k],40,140);if(z.length)o.seen[k]=z;const p=own[k]?cleanDish(own[k]):null;if(p)o.own[k]={...p,own:true};const i=str(ideas[k],300);if(i.trim())o.ideas[k]=i;
@@ -74,6 +76,7 @@ function cleanS(s){s=ob(s);
  o.prefs.notes=str(pr.notes,300);o.prefs.done=!!pr.done;
  const seenF=new Set();o.favs=(Array.isArray(s.favs)?s.favs:[]).map(f=>{const d=cleanDish(f);return d&&{...d,at:int(ob(f).at,0,9e15)}}).filter(f=>f&&!seenF.has(f.n)&&seenF.add(f.n)).sort((a,b)=>b.at-a.at).slice(0,100);
  o.res=s.res?cleanRes(s.res):null;return o}
+setH(LS.get('haushalt',null));
 let S=cleanS(LS.get('state',null));
 function save(){LS.set('state',S);head();Sync.melde();if(lsOk)save.w=0;else if(!save.w){save.w=1;toast('Speichern klappt gerade nicht. Kopiere die Sicherung unter Optionen.')}}
 
@@ -219,7 +222,7 @@ function shTag(k){const i=K.indexOf(k);
 const pop=q=>{const e=sheet&&$(q,sheet);if(e)e.classList.add('pop')};
 function favUm(d){if(!d)return;const i=S.favs.findIndex(f=>f.n===d.n);if(i>=0){S.favs.splice(i,1);toast('Aus Favoriten entfernt')}else{const r=S.res&&S.res.rezepte.find(r=>r.name===d.n);S.favs.unshift({...d,own:undefined,at:Date.now(),...(r?{rez:{zutaten:r.zutaten,schritte:r.schritte,po:r.portionen}}:{})});toast('Als Favorit gemerkt')}S=cleanS(S);save();draw()}
 function shFavWahl(k){openSheet('Favorit für '+WDL[k],`<div class="box">${S.favs.map((f,i)=>`<button class="li" data-i="${i}"><span class="t"><b>${esc(f.n)}</b><small>${esc(kurz({...f,s:''}))}</small></span>${ic('r')}</button>`).join('')}</div>`,el=>$$('[data-i]',el).forEach(b=>b.onclick=()=>{const f=S.favs[+b.dataset.i];S.own[k]={...f,own:true,vu:vuAus(f),po:f.rez&&f.rez.zutaten?(f.rez.po>2?4:2):f.po};delete S.own[k].rez;S.pick[k]=5;save();draw();shTag(k)}))}
-function shFM(){const html=()=>`<p class="sub" style="margin-top:0">Frühstück Mo–Fr steht fest: Haferflocken, Walnüsse, Joghurt (einmal Soja) und Obst, dazu dein Nutella-Brötchen.</p>
+function shFM(){const html=()=>`${H?`<p class="sub" style="margin-top:0">${esc(H.fruehText)}</p>`:'<p class="hint">Die Auswahl kommt aus deinem privaten Repository. Verbinde es unter Optionen.</p>'}
  <label class="f" style="margin-top:6px">Mittag Mo–Fr</label>${chips(MITTAG,S.mittag,'data-m')}
  <label class="f">Obst fürs Frühstück</label>${chips(OBST,S.obst,'data-o')}
  <label class="f">Belag fürs Wochenend-Frühstück</label>${chips(BELAG,S.belag,'data-b')}
@@ -236,8 +239,8 @@ function dVorrat(){const P=plan(),it=P.it,fest=new Set(GRUND.flatMap(g=>g[1].fla
   <p class="hint" style="margin-top:8px">Mit Menge rechnet die App mit: Verbrauchtes kommt fürs nächste Gericht auf die Liste.</p></div>
   ${it.length?`<div class="box">${it.map(v=>{const w=K.flatMap(k=>(P.tag[k]||[]).filter(x=>x.v===v).map(x=>k+(v.m?': '+nurM(x.soll,v):''))),r=v.rest>0.001;return`<div class="kv"><b style="text-align:left">${esc(mng(v.m,v))}${w.length?`<small style="display:block;color:var(--mute);font-weight:400">${esc(w.join(', '))}</small>`:''}</b><span${r?'':' style="color:var(--gold)"'}>${r?(v.m?esc(nurM(v.rest,v))+' frei':'frei'):'aufgebraucht'}</span></div>`}).join('')}</div>`:''}
   <h3 class="g">Grundvorrat<span>Tippe an, was fehlt</span></h3>
-  ${grp('Küche',GRUND[0][1])}${gz.length?grp('Für eure Gerichte',[['',gz]]):''}${grp('Haushalt',GRUND[1][1])}${grp('Drogerie und Tier',GRUND[2][1])}
-  <h3 class="g">Sonst noch kaufen</h3><div class="box pad"><textarea id="vE" maxlength="1000" placeholder="z. B. Seife, Sojajoghurt">${esc(S.extra)}</textarea></div>${leer.length&&!job?`<button class="ib acc w" id="vGen" style="margin-top:16px">${ic('n')}<span>Weiter: Gerichte vorschlagen</span></button>`:`<button class="ib w" id="vWo" style="margin-top:16px"><span>Weiter zur Woche</span></button>`}</div>`;
+  ${grp('Küche',GRUND[0][1])}${gz.length?grp('Für eure Gerichte',[['',gz]]):''}${grp('Haushalt',GRUND[1][1])}${grp('Drogerie',GRUND[2][1])}
+  <h3 class="g">Sonst noch kaufen</h3><div class="box pad"><textarea id="vE" maxlength="1000" placeholder="z. B. Seife, Batterien">${esc(S.extra)}</textarea></div>${leer.length&&!job?`<button class="ib acc w" id="vGen" style="margin-top:16px">${ic('n')}<span>Weiter: Gerichte vorschlagen</span></button>`:`<button class="ib w" id="vWo" style="margin-top:16px"><span>Weiter zur Woche</span></button>`}</div>`;
  const G=$('#vGen'),W=$('#vWo');if(G)G.onclick=()=>{if(!S.vorrat.trim()){S.vorrat='nichts';save()}go('Woche');kiWoche(leer)};if(W)W.onclick=()=>go('Woche');
  $$('[data-fe]',V.Vorrat).forEach(b=>b.onclick=()=>{toggle(S.fehlt,b.dataset.fe);b.setAttribute('aria-pressed',S.fehlt.includes(b.dataset.fe));save();const d=b.closest('details'),all=$$('[data-fe]',d).map(x=>x.dataset.fe),n=all.filter(x=>S.fehlt.includes(x)).length;$('summary small',d).textContent=n?n+(n===1?' fehlt':' fehlen'):'alles da'});
  $$('details[data-g]',V.Vorrat).forEach(d=>d.ontoggle=()=>LS.set('auf_'+d.dataset.g,d.open));
@@ -269,7 +272,7 @@ function dOpt(){const p=Object.values(S.prefs.p),st=Sync.stand();
   <button class="li" id="o2"><span class="t"><b>Wünsche für die Vorschläge</b><small>${esc(S.wunsch||'Keine')}</small></span>${ic('r')}</button></div>
  <h3 class="g">Euer Geschmack</h3><div class="box">
   <button class="li" id="o3"><span class="t"><b>Vorlieben</b><small>${p.filter(x=>x>0).length} mögt ihr, ${p.filter(x=>x<0).length} lieber nicht${S.prefs.notes?' · '+esc(S.prefs.notes):''}</small></span>${ic('r')}</button>
-  <div class="li fest"><span class="t"><b>Küchengeräte</b><small>${GER}</small></span></div></div>
+  <div class="li fest"><span class="t"><b>Küchengeräte</b><small>${esc(GER||'Kommen mit der Verbindung zu GitHub')}</small></span></div></div>
  <h3 class="g">Erinnerungen</h3><div class="box"><button class="li" id="o5"><span class="t"><b>Kurzbefehl „${SCN}“</b><small>Schreibt die Liste in „Gemeinsam Einkaufen“</small></span>${ic('r')}</button></div>
  <h3 class="g">Daten</h3><div class="box"><button class="li" id="o6"><span class="t"><b>Verbindung zu GitHub</b><small>${Sync.an()?esc(Sync.cfg().repo):'Für KI-Vorschläge und Abgleich nötig'}</small></span>${ic('r')}</button></div>
  <details><summary>Datensicherung und Technik</summary><div><div class="btns" style="margin-top:0"><button class="ib" id="o7">Sicherung kopieren</button><button class="ib" id="o8">Sicherung einfügen</button></div>
@@ -363,10 +366,8 @@ function ohneAbneigung(l){const w=Object.keys(S.prefs.p).filter(k=>S.prefs.p[k]<
  const r=l.filter(d=>{const t=(d.n+' '+d.gz.join(' ')).toLowerCase();return!w.some(x=>new RegExp('(^|[^a-zäöüß])'+x.replace(/[^a-zäöüß ]/g,'.')).test(t))});return r.length?r:l}
 /* Festes Frühstück: Joghurt, Obst, Brötchen und Belag stehen immer auf der Liste, wenn sie nicht da sind */
 function pruefFest(a){const da=x=>vItems().some(v=>deckt(v.n,x))||daheim().some(v=>deckt(v,x)),fr='Frühstück Mo–Fr',soll=(name,test,bereich,menge,fuer)=>{if(!da(name)&&!a.some(test))a.push({laden:'Aldi',bereich,name,menge,fuer})};
- const soja=x=>/soja.*joghurt|joghurt.*soja|pflanzlich.*joghurt/i.test(x.name),fuerF=x=>/Früh/.test(x.fuer),gramm=m=>{const z=String(m).match(/(?:(\d+)\s*[x×]\s*)?(\d+(?:,\d+)?)\s*(kg|g)\b/);return z?(+z[1]||1)*+z[2].replace(',','.')*(z[3]==='kg'?1000:1):0};
- soll('Naturjoghurt',x=>/joghurt/i.test(x.name)&&!soja(x),'Kühlregal','2 × 500 g',fr);
- soll('Soja-Joghurtalternative, ungesüßt',x=>soja(x)&&(fuerF(x)||gramm(x.menge)>=1000),'Kühlregal','2 × 400 g',fr);
- soll('Aufbackbrötchen',x=>/br[öo]tchen/i.test(x.name)&&fuerF(x),'Brot und Backwaren','2 × 6 Stück','Frühstück');
+ const gramm=m=>{const z=String(m).match(/(?:(\d+)\s*[x×]\s*)?(\d+(?:,\d+)?)\s*(kg|g)\b/);return z?(+z[1]||1)*+z[2].replace(',','.')*(z[3]==='kg'?1000:1):0};
+ for(const f of H?H.fest:[])soll(f.name,x=>{const n=nrm(x.name),hat=w=>n.includes(nrm(w));return f.alle.every(hat)&&(!f.eins.length||f.eins.some(hat))&&!f.ohne.some(hat)&&(!f.frueh||/Früh/.test(x.fuer)||(f.abG>0&&gramm(x.menge)>=f.abG))},BEREICH.includes(f.bereich)?f.bereich:'Kühlregal',f.menge,f.fuer);
  for(const o of S.obst)soll(o,x=>deckt(kern(x.name),o.replace('TK-','')),o.startsWith('TK')?'Tiefkühl':'Obst und Gemüse',o.startsWith('TK')?'1 Packung':'4 Stück',fr);
  for(const b of S.belag){const n=b.split(' (')[0];soll(n,x=>deckt(kern(x.name),n)||(n==='Käse'&&/käse/i.test(x.name)),n==='Avocado'?'Obst und Gemüse':n==='Marmelade'?'Trockenwaren und Konserven':'Kühlregal',n==='Avocado'?'2 Stück':'1 Packung','Frühstück Wochenende')}
  return a}
@@ -379,6 +380,8 @@ function dishPrompt(days,ex){return REGELN+prefText()+vctx(days.length===1?days[
  +'\nJe Abend höchstens 2 Gerichte mit t=H und höchstens 1 mit t=F, der Rest vegetarisch.\nSchlage je 5 Abendessen vor für: '+days.map(k=>k+' ('+WDL[k]+(['Sa','So'].includes(k)?', Wochenende':', schnell')+', Schwerpunkt '+FOCUS[(K.indexOf(k)+datum(0).getDate())%7]+' aber nicht nur'+(doubled(k)?', doppelte Menge für Reste am nächsten Abend, muss sich aufwärmen lassen':'')+')').join('; ')+'.'
  +' Kein Gericht doppelt'+(ex.length?'; nicht diese: '+ex.slice(-40).join('; '):'')+'.\n'+FELD()+'\nAntworte als JSON-Objekt mit genau diesen Schlüsseln: '+days.map(k=>`"${k}":[5 Gerichte]`).join(', ')+'. Ein Gericht sieht so aus: '+FORM(days[0])}
 let sendet=false;
+/* Ohne eure Regeln keine Vorschläge: lieber warten als etwas Unverträgliches vorschlagen */
+function regelnDa(){if(H)return true;if(!Sync.an()){shSync();return false}toast('Eure Essensregeln laden noch. Versuch es gleich nochmal.');Sync.hole();return false}
 /* Vor der Liste: Gewürze, Saucen, Reis usw. der gewählten Gerichte kurz abfragen */
 function vorListe(){const gz=gzAll();if(!gz.length||!Sync.an()){closeSheet();kiListe();return}
  openSheet('Kurz prüfen: Fehlt davon etwas?',`<p class="hint" style="margin-bottom:12px">Das brauchen eure Gerichte aus dem Schrank. Tippe an, was fehlt.</p>${chips(gz,S.fehlt,'data-gz','fe')}<button class="ib acc w" id="gzO" style="margin-top:16px">Liste erstellen</button>`,el=>{
@@ -415,18 +418,18 @@ const AUF={
  liste(get,j){const a=get('l'),b=get('r');if(!a)throw 0;const r=cleanRes({...a,listen:ordne(pruefListe(a.artikel,b&&b.rezepte)),rezepte:b&&b.rezepte,key:j.key,at:Date.now()});if(!r||!r.listen.length)throw 0;if(S.res)r.vor=S.res.sent||S.res.vor;
   for(const x of r.rezepte){const d=(j.namen||{})[x.tag];if(d){x.name=d.n;x.bis=frist(x.bis,d)}}
   for(const x of r.rezepte){const f=S.favs.find(f=>f.n===x.name);if(f)f.rez={zutaten:x.zutaten,schritte:x.schritte,po:x.portionen}}S.res=r;if(j.rez&&nItems()<8)return'Die Liste ist sehr kurz. Schau sie durch, bevor du sie übernimmst.';return b||!j.rez?'':'Die Liste ist da, die Rezepte fehlen. Erstell sie bei Bedarf nochmal.'}};
-function kiWoche(tage){tage=tage.filter(k=>S.ab[k]==='k');if(!tage.length)return;const h=Math.ceil(tage.length/2),A=tage.slice(0,h),B=tage.slice(h),ex=Object.values(S.seen).flat(),teil={};
+function kiWoche(tage){if(!regelnDa())return;tage=tage.filter(k=>S.ab[k]==='k');if(!tage.length)return;const h=Math.ceil(tage.length/2),A=tage.slice(0,h),B=tage.slice(h),ex=Object.values(S.seen).flat(),teil={};
  const calls=[{key:'w1',system:SYS,prompt:dishPrompt(A,ex),max:8000,schema:sTage(A)}];A.forEach(k=>teil[k]='w1');
  if(B.length){calls.push({key:'w2',system:SYS,prompt:dishPrompt(B,ex.concat(['Vermeide außerdem Gerichte, die zu '+A.join(', ')+' passen würden, nimm andere Küchen'])),max:8000,schema:sTage(B)});B.forEach(k=>teil[k]='w2')}
  kiStart('woche','Die KI sucht Gerichte für eure Woche',calls,40,{tage,teil,vorrat:S.vorrat})}
-function kiTag(k){kiStart('tag','Neue Vorschläge für '+WDL[k],[{key:'d',system:SYS,prompt:dishPrompt([k],Object.values(S.seen).flat()),max:5000,schema:sTage([k])}],30,{tag:k})}
-function kiIdee(k){const p=REGELN+prefText()+vctx(k)+'\nFür '+WDL[k]+(doubled(k)?' (doppelte Menge, muss sich aufwärmen lassen)':'')+' gibt es diese eigene Idee: "'+S.ideas[k]+'". Mach daraus genau ein konkretes Abendessen nur für diesen einen Tag, das alle Regeln erfüllt. Verstößt die Idee gegen eine Regel, pass sie an (z. B. Salami durch Hähnchen, Sahne durch Creme Vega) und schreib das kurz in "hinweis", sonst bleibt "hinweis" leer.\n'+FELD()+'\nAntworte als JSON-Objekt: '+FORM(k).slice(0,-1)+',"hinweis":""}';
+function kiTag(k){if(!regelnDa())return;kiStart('tag','Neue Vorschläge für '+WDL[k],[{key:'d',system:SYS,prompt:dishPrompt([k],Object.values(S.seen).flat()),max:5000,schema:sTage([k])}],30,{tag:k})}
+function kiIdee(k){if(!regelnDa())return;const p=REGELN+prefText()+vctx(k)+'\nFür '+WDL[k]+(doubled(k)?' (doppelte Menge, muss sich aufwärmen lassen)':'')+' gibt es diese eigene Idee: "'+S.ideas[k]+'". Mach daraus genau ein konkretes Abendessen nur für diesen einen Tag, das alle Regeln erfüllt. Verstößt die Idee gegen eine Regel, pass sie an ('+H.anpassen+') und schreib das kurz in "hinweis", sonst bleibt "hinweis" leer.\n'+FELD()+'\nAntworte als JSON-Objekt: '+FORM(k).slice(0,-1)+',"hinweis":""}';
  kiStart('idee','Die KI sucht ein Rezept zu deiner Idee',[{key:'i',system:SYS,prompt:p,max:3000,schema:sDish({hinweis:T_})}],25,{tag:k})}
-function kiListe(){const ab=K.map(k=>S.ab[k]==='w'?k+': auswärts, nichts kochen':S.ab[k]==='r'?k+': Reste vom Vortag':picked(k)?k+': '+picked(k).n+(doubled(k)?' (doppelte Menge, 4 Portionen)':' (2 Portionen)'):k+': kein Abendessen planen').join('\n');
+function kiListe(){if(!regelnDa())return;const ab=K.map(k=>S.ab[k]==='w'?k+': auswärts, nichts kochen':S.ab[k]==='r'?k+': Reste vom Vortag':picked(k)?k+': '+picked(k).n+(doubled(k)?' (doppelte Menge, 4 Portionen)':' (2 Portionen)'):k+': kein Abendessen planen').join('\n');
  const P=plan(),zu=K.filter(k=>(P.tag[k]||[]).length).map(k=>k+': '+P.tag[k].map(x=>x.v.m?mng(x.soll,x.v)+(x.neu<=0?' (alles aus Vorrat, nichts kaufen)':' ('+nurM(x.ist,x.v)+' aus Vorrat, '+nurM(x.neu,x.v)+' kaufen)'):x.v.n+(x.ist?' (aus Vorrat, nichts kaufen)':' (neu kaufen)')).join(', ')).join('; ')||'nichts';
  const rest=P.it.filter(v=>v.rest>0.001).map(v=>mng(v.m?v.rest:0,v)).join(', ')||'nichts';
  const we=['Sa','So'].filter(d=>!(S.skipSa&&K[0]===d));
- const base=REGELN+'\n\nWoche ab '+dlabel(0)+'.\nAbendessen:\n'+ab+'\n\nFeste Mahlzeiten: Frühstück Mo–Fr für beide zum Mitnehmen: je 80 g Haferflocken, ~15 g Walnusskerne und Obst ('+(S.obst.join(', ')||'saisonal passend wählen')+'); Person A ~150 g normaler Joghurt, Person B ~150 g Soja-Joghurtalternative. Person A zusätzlich Mo–Fr 1 Aufbackbrötchen mit Nutella. '+(we.join(' und ')||'Kein Tag')+' gemeinsames Frühstück mit 2 Aufbackbrötchen pro Person und Tag, Belag: '+(S.belag.join(', ')||'nach Wahl')+'; das ersetzt am Wochenende das Mittagessen.'+(S.skipSa?' Das Frühstück am '+K[0]+' entfällt.':'')+(S.mittag.length?' Mittag Mo–Fr für beide, 10 Portionen gleichmäßig verteilt auf: '+S.mittag.join(', ')+'.':' Mittag Mo–Fr wird nicht geplant.')
+ const base=REGELN+'\n\nWoche ab '+dlabel(0)+'.\nAbendessen:\n'+ab+'\n\nFeste Mahlzeiten: '+H.fruehstueck.replace('{obst}',()=>S.obst.join(', ')||'saisonal passend wählen').replace('{tage}',()=>we.join(' und ')||'Kein Tag').replace('{belag}',()=>S.belag.join(', ')||'nach Wahl')+''+(S.skipSa?' Das Frühstück am '+K[0]+' entfällt.':'')+(S.mittag.length?' Mittag Mo–Fr für beide, 10 Portionen gleichmäßig verteilt auf: '+S.mittag.join(', ')+'.':' Mittag Mo–Fr wird nicht geplant.')
   +'\nAnmerkung: '+(S.note||'keine')+'\nVorrat für die Abendessen: '+zu+'. Kaufe davon nur, was hier als „kaufen“ steht. Übriger Vorrat: '+rest+'; zieh ihn nur ab, wenn er für Frühstück, Mittag oder ein anderes Rezept gebraucht wird.'
   +'\nGrundvorrat und Haushalt: alles ist da AUSSER '+(S.fehlt.join(', ')||'nichts')+'. Das ist da und kommt NICHT auf die Liste, auch wenn ein Rezept es braucht: '+daheim().join(', ')+'. Zusätzlich auf die Liste: '+(S.extra||'nichts')+'.';
  const pL=base+'\n\nEinkaufsliste: Mengen über alle Mahlzeiten addieren, Vorrat abziehen, auf übliche Packungsgrößen runden, bei Brötchen den Zweck dazuschreiben, kein Artikel doppelt, Mengen kurz (z. B. "2 × 400 g"). Läden: "Aldi" für alles, was es dort üblicherweise gibt; "Kaufland" nur für Artikel, die es bei Aldi nicht sicher gibt. Frisches Hähnchen für den dritten Tag ('+K[2]+') und später direkt einfrieren.\nSchreib in "fuer" ganz kurz wofür, z. B. "Sa, Mi", "Frühstück Mo–Fr", "Mittag", "Grundvorrat", "Haushalt"; nie „Person A“ oder „Person B“. Geh nacheinander durch: jede Zutat jedes Rezepts, Frühstück Mo–Fr, Wochenende, Mittag, alles unter „AUSSER“, die Zusatzwünsche und die Anmerkung. Nichts davon darf fehlen, außer es ist vorhanden. Kosten als Spanne in Euro nach Aldi- und Kaufland-Preisen, höchstens 5 Hinweise zur Haltbarkeit. Antworte als JSON.'+(chosen().length?'\n\nDie Rezepte dieser Woche, aus deren Zutaten die Liste entsteht:':'')+'';

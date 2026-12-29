@@ -13,7 +13,7 @@ Web-App für den Wocheneinkauf zu zweit: https://benediktcohaupt.github.io/woche
 iPhone: Seite in Safari öffnen, Share → „Add to Home Screen“.
 
 ## Verbindung und KI
-Die Vorschläge kommen von ChatGPT über die OpenAI-API (`gpt-6-luna`, Abrechnung über eigenes Guthaben). Die App legt einen Auftrag im privaten Repository `wocheneinkauf-daten` ab, eine GitHub Action beantwortet ihn. Der OpenAI-Schlüssel liegt dort als Secret `OPENAI_API_KEY`, nie in der App. Dein Stand wird dort im Zweig `sync` in `state.json` gespeichert.
+Die Vorschläge kommen von ChatGPT über die OpenAI-API (`gpt-6-luna`, Abrechnung über eigenes Guthaben). Die App legt einen Auftrag im privaten Repository `wocheneinkauf-daten` ab, eine GitHub Action beantwortet ihn. Der OpenAI-Schlüssel liegt dort als Secret `OPENAI_API_KEY`, nie in der App. Essensregeln, Frühstück, Auswahllisten und Geräte stehen in `haushalt.json` im privaten Repository, nicht hier; ohne diese Datei startet kein Auftrag. Dein Stand wird dort im Zweig `sync` in `state.json` gespeichert.
 
 Zugangsschlüssel (legst du selbst an, die App zeigt ihn nie an):
 1. https://github.com/settings/personal-access-tokens/new

@@ -23,6 +23,8 @@ App gebaut, KI von GitHub Models (eingestellt) auf OpenAI über eine Action umge
 - Unabhängige Zweitmeinung: 12 Funde, alle nachgestellt und behoben. Unter anderem: Reste-Tage verdoppeln die Vorratsmenge, Favoriten und Vorlieben werden beim Abgleich einzeln zusammengeführt, eine Wahl geht durch neue Vorschläge nicht verloren, Zutaten werden als ganze Wörter verglichen, Haltbarkeit folgt dem Einkaufstag.
 - Festes Frühstück und Abneigungen stellt die App selbst sicher, statt sich auf die KI zu verlassen.
 
+- Angaben zum Haushalt aus dem öffentlichen Code in das private Daten-Repository verschoben.
+
 ## Eigene Entscheidungen
 - Tageslimit 60 Aufträge. Rechtsstufe A (privat).
 - Tagesansicht bleibt ein Blatt von unten statt einer wachsenden Karte: Sie ist eine Auswahl, keine Bildansicht.
