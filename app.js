@@ -95,6 +95,8 @@ function plan(except){const it=vItems().map(v=>({...v,rest:v.m||1})),tag={};
  for(const k of K){if(k===except||S.ab[k]!=='k')continue;const d=picked(k);if(d)tag[k]=nimm(d,it,true)}return{it,tag}}
 function nimm(d,it,ab){return d.vu.map(([n,m])=>{const v=it.find(x=>nrm(x.n)===nrm(n))||it.find(x=>deckt(x.n,n));if(!v)return null;
   const soll=v.m?m||v.m:1,ist=Math.min(v.rest,soll);if(ab)v.rest-=ist;return{v,soll,ist,neu:soll-ist}}).filter(Boolean)}
+/* eine Zeile je Abend: was aus dem Vorrat kommt, was neu gekauft wird */
+const vzeile=l=>{const a=l.filter(x=>x.ist>0).map(x=>mng(x.v.m?x.ist:0,x.v)),n=l.filter(x=>x.neu>0.001).map(x=>mng(x.v.m?x.neu:0,x.v));return[a.length?'Aus Vorrat: '+a.join(', '):'',n.length?'Neu: '+n.join(', '):''].filter(Boolean).join('. ')};
 const vtext=x=>!x.v.m?(x.ist?x.v.n+' aus Vorrat':x.v.n+' neu kaufen'):x.neu<=0?mng(x.ist,x.v)+' aus Vorrat':x.ist?mng(x.ist,x.v)+' aus Vorrat, '+nurM(x.neu,x.v)+' neu':mng(x.soll,x.v)+' neu kaufen';
 const gzAll=()=>{const a=new Set(GRUND.flatMap(g=>g[1].flatMap(x=>x[1])).map(x=>x.toLowerCase())),o=[];for(const k of chosen())for(const x of picked(k).gz)if(!a.has(x.toLowerCase())&&!o.some(y=>y.toLowerCase()===x.toLowerCase())&&!vItems().some(v=>nrm(v.n)===nrm(x)))o.push(x);return o.slice(0,30)};
 function listKey(){const t=JSON.stringify([S.start,S.skipSa,K.map(k=>S.ab[k]==='k'?(picked(k)||{}).n||'':S.ab[k]),S.vorrat,S.fehlt,S.extra,S.mittag,S.obst,S.belag,S.note]);let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h.toString(36)}
@@ -115,15 +117,28 @@ function openSheet(title,html,init,sub){
  const vor=document.activeElement;closeSheet(true);$$('.sh').forEach(x=>x.remove());const el=document.createElement('div');el.className='sh';el.vor=vor;
  el.innerHTML=`<div class="pn" tabindex="-1" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="hd"><h2>${esc(title)}${sub?`<small>${esc(sub)}</small>`:''}</h2><button class="ib sq xb" data-x aria-label="Schließen">${ic('x')}</button></div><div class="bd">${html}</div></div>`;
  el.addEventListener('click',e=>{if(e.target===el||e.target.closest('[data-x]'))closeSheet()});
- document.body.append(el);sheet=el;el.offsetWidth;el.classList.add('on');BASIS.forEach(x=>x.inert=true);$('.pn',el).focus({preventScroll:true});init&&init(el);return el}
+ document.body.append(el);sheet=el;el.offsetWidth;el.classList.add('on');BASIS.forEach(x=>x.inert=true);$('.pn',el).focus({preventScroll:true});griff(el);init&&init(el);return el}
 /* Inhalt eines offenen Blatts neu zeichnen, Scrollstand bleibt */
 function redrawSheet(html,init){if(!sheet)return;const p=$('.pn',sheet),y=p.scrollTop;$('.bd',sheet).innerHTML=html;init&&init(sheet);p.scrollTop=y}
 const BASIS=[$('header.top'),stage,$('#nav')];
-function closeSheet(now){const e=sheet;if(!e)return;sheet=null;e.classList.remove('on');e.inert=true;e.addEventListener('click',x=>x.stopImmediatePropagation(),true);BASIS.forEach(x=>x.inert=false);if(e.vor&&e.vor.isConnected)e.vor.focus({preventScroll:true});if(now)e.remove();else{setTimeout(()=>e.remove(),240);draw()}}
+function closeSheet(now,weg){const e=sheet;if(!e)return;sheet=null;e.classList.remove('on');e.inert=true;e.addEventListener('click',x=>x.stopImmediatePropagation(),true);BASIS.forEach(x=>x.inert=false);if(e.vor&&e.vor.isConnected)e.vor.focus({preventScroll:true});if(now){e.remove();return}
+ const p=$('.pn',e);p.style.transition='';e.style.opacity='';p.style.transform=weg==='x'?'translateX(110%)':weg==='y'?`translateY(${innerHeight}px)`:'';setTimeout(()=>e.remove(),320);draw()}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&sheet)closeSheet()});
-let sx=null,sy=0;
-addEventListener('touchstart',e=>{const t=e.touches[0];sx=e.touches.length===1&&t.clientX<22?t.clientX:null;sy=t.clientY},{passive:true});
-addEventListener('touchend',e=>{if(sx===null)return;const t=e.changedTouches[0];if(t.clientX-sx>80&&Math.abs(t.clientY-sy)<70&&sheet)closeSheet();sx=null},{passive:true});
+/* Ziehen am Kopf des Blatts nach unten oder vom linken Rand nach rechts: 1:1 am Finger, oben federnd,
+   beim Loslassen zählt der Schwung (Ziel = Weg + v/1000 · d/(1−d), d = 0,998) */
+function ziehen(el,achse,e0){const p=$('.pn',el),x=achse==='x',m=new DOMMatrixReadOnly(getComputedStyle(p).transform),ab=x?m.m41:m.m42,g=x?p.offsetWidth:p.offsetHeight,pos=e=>x?e.clientX:e.clientY,s0=pos(e0);let w=ab,sp=[[performance.now(),s0]];
+ p.style.transition='none';p.style.transform=`translate${x?'X':'Y'}(${ab}px)`;
+ return{zu(e){const n=pos(e);w=ab+n-s0;if(w<0)w=-(1-1/(-w*.55/g+1))*g;p.style.transform=`translate${x?'X':'Y'}(${w}px)`;el.style.opacity=Math.max(.2,1-Math.max(0,w)/g*.8);sp.push([performance.now(),n]);if(sp.length>6)sp.shift()},
+  los(ab){const a=sp[0],z=sp[sp.length-1],dt=performance.now()-a[0],v=dt>0&&performance.now()-z[0]<80?(z[1]-a[1])/dt*1000:0;p.style.transition='';el.style.opacity='';
+   if(!ab&&w+v/1000*.998/(1-.998)>g*.45)closeSheet(false,x?'x':'y');else p.style.transform=''}}}
+function griff(el){const h=$('.hd',el);let z=null;
+ h.addEventListener('pointerdown',e=>{if(e.button||e.target.closest('button'))return;h.setPointerCapture(e.pointerId);z=ziehen(el,'y',e)});
+ h.addEventListener('pointermove',e=>z&&z.zu(e));h.addEventListener('pointerup',()=>{if(z)z.los();z=null});h.addEventListener('pointercancel',()=>{if(z)z.los(true);z=null})}
+let rand=null;
+addEventListener('touchstart',e=>{const t=e.touches[0];rand=sheet&&e.touches.length===1&&t.clientX<22?{t0:t,z:null}:null},{passive:true});
+addEventListener('touchmove',e=>{if(!rand||!sheet)return;const t=e.touches[0],dx=t.clientX-rand.t0.clientX,dy=Math.abs(t.clientY-rand.t0.clientY);
+ if(!rand.z){if(dy>10&&dy>dx){rand=null;return}if(dx<10)return;rand.z=ziehen(sheet,'x',t)}e.preventDefault();rand.z.zu(t)},{passive:false});
+for(const n of['touchend','touchcancel'])addEventListener(n,()=>{if(rand&&rand.z&&sheet)rand.z.los(n==='touchcancel');rand=null},{passive:true});
 
 /* ---------- Tabs ---------- */
 const V={Woche:$('#vWoche'),Vorrat:$('#vVorrat'),Rezepte:$('#vRezepte'),Opt:$('#vOpt')};
@@ -138,35 +153,36 @@ function draw(){const v=V[tab],y=v.scrollTop;DR[tab]();v.scrollTop=y;head()}
 /* ---------- Kopf ---------- */
 function head(){const c=cookDays(),g=chosen().length,p=c.length?Math.round(g/c.length*100):0;
  $('#pbN').textContent='Woche ab '+dlabel(0);$('#pbT').textContent=c.length?g+' / '+c.length:'';$('#pbP').textContent=c.length?p+' %':'';$('#pbI').style.width=p+'%';
- $('#tAbV').textContent=c.length?g+' von '+c.length:'Keins';$('#tAbV').className='num'+(c.length&&g===c.length?' good':'');
- const f=S.fehlt.length+(S.extra.trim()?1:0);$('#tFeV').textContent=f?S.fehlt.length+' Artikel'+(S.extra.trim()?' +':''):'Alles da';
+ const ko=S.res&&S.res.kosten.gesamt.replace(/^(ca\.|etwa)\s*/i,'');$('#tKoV').textContent=ko||'Noch offen';$('.pb .pbx').classList.toggle('voll',p===100);
+ const f=S.fehlt.length+extras().length;$('#tFeV').textContent=f?f+' Artikel':'Alles da';
  const r=S.res,aktuell=r&&r.key===listKey(),L=$('#tLiV');$('#tLiK').textContent=r&&r.sent&&aktuell?'Übernommen':'Einkaufsliste';
  L.textContent=job&&job.art==='liste'?'Wird erstellt':!r?'Erstellen':!aktuell?'Veraltet':r.sent?new Date(r.sent).toLocaleDateString('de-DE',{day:'numeric',month:'numeric'})+', '+nItems()+' Art.':nItems()+' Artikel';L.className=r&&aktuell?'good':'';
- $('#tAb').setAttribute('aria-current',tab==='Woche');$('#tFe').setAttribute('aria-current',tab==='Vorrat');
+ $('#tKo').setAttribute('aria-current',tab==='Rezepte');$('#tFe').setAttribute('aria-current',tab==='Vorrat');
  const m=$('#tbList');m.classList.toggle('busy',!!job);m.setAttribute('aria-label',job?'KI arbeitet':'Einkaufsliste erstellen und in Erinnerungen übernehmen')}
-$('#tAb').onclick=()=>go('Woche');$('#tFe').onclick=()=>go('Vorrat');$('#tLi').onclick=()=>hauptknopf();$('#pbx').onclick=()=>shStart();
+$('#tKo').onclick=()=>go('Rezepte');$('#tFe').onclick=()=>go('Vorrat');$('#tLi').onclick=()=>hauptknopf();$('#pbx').onclick=()=>shStart();
 
 /* ---------- Bausteine ---------- */
 const warn=(t,cls='')=>`<div class="warn ${cls}">${ic(cls?'w':'i')}<div>${t}</div></div>`;
 const ext=(u,t,c='ib')=>`<a class="${c}" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${t}</a>`;
 const seg=(o,v)=>`<div class="seg" role="group">${o.map(([k,n])=>`<button data-s="${k}" aria-pressed="${k===v}">${n}</button>`).join('')}</div>`;
 const tags=(d,k)=>`<span class="tg ${TC[d.t]}">${TN[d.t]}</span>${d.min?`<span class="tg">${d.min} Min</span>`:''}${d.p?`<span class="tg">${d.p} g Protein</span>`:''}${d.g?'<span class="tg g">Gemüse+</span>':''}${k?nimm(d,plan(k).it).map(x=>`<span class="tg ${x.ist?'g':'x'}">${esc(vtext(x))}</span>`).join(''):''}${bis(d,k)?`<span class="tg au">${ic('k')}${esc(bis(d,k))}</span>`:''}`;
+const knapp=(d,k)=>[TN[d.t],d.min?d.min+' Min':'',bis(d,k)].filter(Boolean).join(' · ');
 const kurz=(d,k)=>[TN[d.t],d.min?d.min+' Min':'',d.p?d.p+' g Protein':'',d.g?'Gemüse+':'',bis(d,k)].filter(Boolean).join(' · ');
 const chips=(list,sel,attr,cls='')=>`<div class="chips">${list.map(t=>`<button class="chip ${cls}" ${attr}="${esc(t)}" aria-pressed="${sel.includes(t)}">${esc(t)}</button>`).join('')}</div>`;
 function toggle(arr,t){const i=arr.indexOf(t);i<0?arr.push(t):arr.splice(i,1)}
 const kiBox=()=>job?`<div class="kib" role="status" aria-live="polite"><div class="bl"><span>${esc(job.label)}</span><b class="kpc">${Math.round(fortschritt()*100)} %</b></div><span class="pbx"><i class="kpb" style="width:${Math.round(fortschritt()*100)}%"></i></span><small class="kst">${esc(stufe())}</small></div>`:'';
 
 /* ---------- Woche ---------- */
-function dWoche(){const P=plan(),c=cookDays(),leer=c.filter(k=>!S.sets[k]),g=chosen().length;
+function dWoche(){const P=plan(),c=cookDays(),leer=c.filter(k=>!S.sets[k]);
  let h='<div class="in">'+kiBox();
- if(!Sync.an())h+=warn('Für Gerichtsvorschläge einmal mit deinem Daten-Repository verbinden. <button class="ib" id="wCon" style="margin-top:8px">Verbinden</button>');
- else if(!S.prefs.done)h+=warn('Sag einmal, was ihr mögt. Daran richten sich alle Vorschläge. <button class="ib" id="wPr" style="margin-top:8px">Vorlieben festlegen</button>');
+ if(!Sync.an())h+=warn('Für Gerichtsvorschläge einmal mit deinem Daten-Repository verbinden.<button class="ib" id="wCon">Verbinden</button>');
+ else if(!S.prefs.done)h+=warn('Sag einmal, was ihr mögt. Daran richten sich alle Vorschläge.<button class="ib" id="wPr">Vorlieben festlegen</button>');
  const alt=c.filter(k=>S.sets[k]&&S.pick[k]===undefined);
- if(!S.vorrat.trim())h+=warn('Trag zuerst ein, was noch da ist. Die Vorschläge bauen darauf auf. <button class="ib" id="wVo" style="margin-top:8px">Zum Vorrat</button>');
- else if(alt.length&&!job&&S.vsets!==S.vorrat)h+=warn(`Dein Vorrat hat sich seit den Vorschlägen geändert. <button class="ib" id="wAlt" style="margin-top:8px">Offene Tage neu vorschlagen</button>`);
- if(c.length&&leer.length&&!job)h+=`<button class="ib acc w" id="wGen" style="margin-top:10px">${ic('n')}<span>${leer.length===c.length?'Gerichte für die Woche vorschlagen':'Vorschläge für '+leer.join(', ')+' holen'}</span></button>`;
- h+=`<h3 class="g">Abendessen<span>${g} von ${c.length} gewählt</span></h3><div class="box">`+K.map((k,i)=>{const d=picked(k),a=S.ab[k],dt=datum(i);
-  const t=a==='r'?'<b class="mu">Reste vom Vortag</b>':a==='w'?'<b class="mu">Auswärts, nichts kochen</b>':d?`<b>${esc(d.n)}</b><small>${esc(kurz(d,k))}${doubled(k)?' · doppelte Menge':''}</small>${(P.tag[k]||[]).length?`<small class="vo">${esc(P.tag[k].map(vtext).join(' · '))}</small>`:''}`:S.sets[k]?'<b class="mu">Noch wählen</b><small>5 Vorschläge bereit</small>':'<b class="mu">Noch keine Vorschläge</b>';
+ if(!S.vorrat.trim())h+=warn('Trag zuerst ein, was noch da ist. Die Vorschläge bauen darauf auf.<button class="ib" id="wVo">Zum Vorrat</button>');
+ else if(alt.length&&!job&&S.vsets!==S.vorrat)h+=warn(`Dein Vorrat hat sich seit den Vorschlägen geändert.<button class="ib" id="wAlt">Offene Tage neu vorschlagen</button>`);
+ if(Sync.an()&&c.length&&leer.length&&!job)h+=`<button class="ib acc w" id="wGen" style="margin-top:10px">${ic('n')}<span>${leer.length===c.length?'Gerichte für die Woche vorschlagen':'Vorschläge für '+leer.join(', ')+' holen'}</span></button>`;
+ h+=`<h3 class="g">Abendessen</h3><div class="box">`+K.map((k,i)=>{const d=picked(k),a=S.ab[k],dt=datum(i);
+  const t=a==='r'?'<b class="mu">Reste vom Vortag</b>':a==='w'?'<b class="mu">Auswärts, nichts kochen</b>':d?`<b>${esc(d.n)}</b><small>${esc(knapp(d,k))}${doubled(k)?' · doppelt':''}</small>${(P.tag[k]||[]).length?`<small class="vo">${esc(vzeile(P.tag[k]))}</small>`:''}`:S.sets[k]?'<b class="mu">Noch wählen</b><small>5 Vorschläge bereit</small>':'<b class="mu">Noch keine Vorschläge</b>';
   return`<button class="li dy${d||a!=='k'?' on':''}" data-d="${k}"><span class="dl"><b>${k}</b><small>${dt.getDate()}.${dt.getMonth()+1}.</small></span><span class="t">${t}</span>${ic('r')}</button>`}).join('')+'</div>';
  const fm=[S.mittag.length?S.mittag.length+' Mittagessen':'Mittag offen',S.obst.length?S.obst.join(', '):'Obst offen',S.belag.length?S.belag.length+' Beläge':''].filter(Boolean).join(' · ');
  h+=`<h3 class="g">Frühstück und Mittag</h3><div class="box"><button class="li" id="wFM"><span class="t"><b>Mittag, Obst und Wochenend-Belag</b><small>${esc(fm)}</small></span>${ic('r')}</button></div></div>`;
@@ -183,17 +199,18 @@ function shTag(k){const i=K.indexOf(k);
   const row=(d,n)=>`<div class="li row${pk===n?' on sel':''}"><button class="pk" data-p="${n}" aria-pressed="${pk===n}"><span class="ck">${ic('c')}</span><span class="t"><b>${esc(d.n)}</b><span>${tags(d,k)}</span>${d.hinweis?`<small>${esc(d.hinweis)}</small>`:''}</span></button><button class="star${isFav(d.n)?' on':''}" data-f="${n}" aria-label="${isFav(d.n)?'Aus Favoriten entfernen':'Als Favorit merken'}">${ic('s')}</button></div>`;
   h+=l.length||own?`<div class="box" style="margin-top:12px">${l.map(row).join('')}${own?row(own,5):''}</div>`:`<div class="empty"><b>Noch keine Vorschläge</b>Hol dir 5 Gerichte oder schreib unten deine eigene Idee.</div>`;
   const d=picked(k);
-  h+=`<div class="btns"><button class="ib" id="tNeu"${job?' disabled':''}>${ic('n')}<span>${l.length?'Neue Vorschläge':'Vorschläge holen'}</span></button>${d?ext(ck(d.n),ic('e')+'<span>Chefkoch</span>'):'<button class="ib" id="tFav"'+(S.favs.length?'':' disabled')+'>'+ic('s')+'<span>Favorit nehmen</span></button>'}</div>`;
+  h+=`<div class="btns${d||S.favs.length?'':' eins'}"><button class="ib" id="tNeu"${job?' disabled':''}>${ic('n')}<span>${l.length?'Neue Vorschläge':'Vorschläge holen'}</span></button>${d?ext(ck(d.n),ic('e')+'<span>Chefkoch</span>'):S.favs.length?'<button class="ib" id="tFav">'+ic('s')+'<span>Favorit nehmen</span></button>':''}</div>`;
   h+=`<label class="f" for="tIdee">Eigene Idee</label><div style="display:flex;gap:8px"><input id="tIdee" maxlength="300" autocomplete="off" placeholder="z. B. Pizza mit Thunfisch" value="${esc(S.ideas[k]||'')}"><button class="ib acc" id="tFind"${job?' disabled':''}>Finden</button></div>`;
   if(doubled(k))h+='<p class="hint" style="margin-top:10px">Doppelte Menge: Am nächsten Abend gibt es Reste.</p>';
   return h};
  const init=el=>{$$('.seg button',el).forEach(b=>b.onclick=()=>{S.ab[k]=b.dataset.s;save();redrawSheet(html(),init);draw()});
-  $$('[data-p]',el).forEach(b=>b.onclick=()=>{const n=+b.dataset.p;S.pick[k]===n?delete S.pick[k]:S.pick[k]=n;save();redrawSheet(html(),init);draw()});
-  $$('[data-f]',el).forEach(b=>b.onclick=()=>{const n=+b.dataset.f,d=n===5?S.own[k]:S.sets[k][n];favUm(d);redrawSheet(html(),init)});
+  $$('[data-p]',el).forEach(b=>b.onclick=()=>{const n=+b.dataset.p;S.pick[k]===n?delete S.pick[k]:S.pick[k]=n;save();redrawSheet(html(),init);draw();if(S.pick[k]===n)pop(`[data-p="${n}"] .ck`)});
+  $$('[data-f]',el).forEach(b=>b.onclick=()=>{const n=+b.dataset.f,d=n===5?S.own[k]:S.sets[k][n];favUm(d);redrawSheet(html(),init);if(isFav(d.n))pop(`[data-f="${n}"] svg`)});
   const n=$('#tNeu',el);if(n)n.onclick=()=>kiTag(k);const f=$('#tFav',el);if(f)f.onclick=()=>shFavWahl(k);
   const inp=$('#tIdee',el);if(inp){inp.oninput=()=>{S.ideas[k]=inp.value;LS.set('state',S)};inp.onchange=()=>save();inp.onkeydown=e=>{if(e.key==='Enter')$('#tFind',el).click()}}
   const fi=$('#tFind',el);if(fi)fi.onclick=()=>{const t=inp.value.trim();if(!t){inp.focus();toast('Schreib zuerst eine Idee hinein');return}S.ideas[k]=t;save();kiIdee(k)}};
  openSheet(WDL[k]+', '+datum(i).getDate()+'.'+(datum(i).getMonth()+1)+'.',html(),init,'Abendessen');sheet.kiTag=k;sheet.kiRedraw=()=>redrawSheet(html(),init)}
+const pop=q=>{const e=sheet&&$(q,sheet);if(e)e.classList.add('pop')};
 function favUm(d){if(!d)return;const i=S.favs.findIndex(f=>f.n===d.n);if(i>=0){S.favs.splice(i,1);toast('Aus Favoriten entfernt')}else{const r=S.res&&S.res.rezepte.find(r=>r.name===d.n);S.favs.unshift({...d,own:undefined,...(r?{rez:{zutaten:r.zutaten,schritte:r.schritte}}:{})});toast('Als Favorit gemerkt')}S=cleanS(S);save();draw()}
 function shFavWahl(k){openSheet('Favorit für '+WDL[k],`<div class="box">${S.favs.map((f,i)=>`<button class="li" data-i="${i}"><span class="t"><b>${esc(f.n)}</b><small>${esc(kurz({...f,s:''}))}</small></span>${ic('r')}</button>`).join('')}</div>`,el=>$$('[data-i]',el).forEach(b=>b.onclick=()=>{const f=S.favs[+b.dataset.i];S.own[k]={...f,own:true,s:k,vu:[]};delete S.own[k].rez;S.pick[k]=5;save();draw();shTag(k)}))}
 function shFM(){const html=()=>`<p class="sub" style="margin-top:0">Frühstück Mo–Fr steht fest: Haferflocken, Walnüsse, Joghurt (einmal Soja) und Obst, dazu dein Nutella-Brötchen.</p>
@@ -210,7 +227,7 @@ function dVorrat(){const P=plan(),it=P.it,gz=gzAll(),leer=cookDays().filter(k=>!
  const grp=(name,subs)=>{const all=subs.flatMap(x=>x[1]),n=all.filter(x=>S.fehlt.includes(x)).length;
   return`<details${LS.get('auf_'+name,name==='Küche')?' open':''} data-g="${esc(name)}"><summary>${esc(name)}<small>${n?n+(n===1?' fehlt':' fehlen'):'alles da'}</small></summary><div>${subs.map(([s,l])=>(subs.length>1?`<p class="sub">${esc(s)}</p>`:'')+chips(l,S.fehlt,'data-fe','fe')).join('')}</div></details>`};
  V.Vorrat.innerHTML=`<div class="in"><h3 class="g" style="margin-top:4px">Was ist noch da?</h3><div class="box pad"><label class="f" for="vV" style="margin-top:0">Reste und Vorräte, durch Komma getrennt</label><textarea id="vV" maxlength="2000" placeholder="z. B. 500 g Nudeln, 2 Paprika, Camembert. Oder: nichts">${esc(S.vorrat)}</textarea>
-  <p class="hint" style="margin-top:8px">Mit Menge, dann rechnet die App mit. Ist etwas verplant, kommt es fürs nächste Gericht auf die Liste.</p></div>
+  <p class="hint" style="margin-top:8px">Mit Menge rechnet die App mit: Verbrauchtes kommt fürs nächste Gericht auf die Liste.</p></div>
   ${it.length?`<div class="box">${it.map(v=>{const w=K.flatMap(k=>(P.tag[k]||[]).filter(x=>x.v===v).map(x=>k+(v.m?': '+nurM(x.soll,v):''))),r=v.rest>0.001;return`<div class="kv"><b style="text-align:left">${esc(mng(v.m,v))}${w.length?`<small style="display:block;color:var(--mute);font-weight:400">${esc(w.join(', '))}</small>`:''}</b><span${r?'':' style="color:var(--gold)"'}>${r?(v.m?esc(nurM(v.rest,v))+' frei':'frei'):'aufgebraucht'}</span></div>`}).join('')}</div>`:''}
   <h3 class="g">Grundvorrat<span>Tippe an, was fehlt</span></h3>
   ${grp('Küche',GRUND[0][1])}${gz.length?grp('Für eure Gerichte',[['',gz]]):''}${grp('Haushalt',GRUND[1][1])}${grp('Drogerie und Tier',GRUND[2][1])}
@@ -224,7 +241,7 @@ function dVorrat(){const P=plan(),it=P.it,gz=gzAll(),leer=cookDays().filter(k=>!
 function dRez(){const r=S.res;let h='<div class="in">'+(job&&job.art==='liste'?kiBox():'');
  if(!r||!r.rezepte.length)h+=`<div class="empty" style="margin-top:20px"><b>Noch keine Rezepte</b>Wähle die Abendessen und tippe unten auf den Einkaufswagen. Dann kommen Liste, Rezepte und Kosten.</div>`;
  else{const ak=r.key===listKey();if(!ak)h+=warn('Seit dieser Liste hat sich die Woche geändert. Tipp auf den Einkaufswagen, um sie neu zu erstellen.');
-  if(r.kosten.gesamt)h+=`<h3 class="g"${ak?' style="margin-top:4px"':''}>Kosten, grob geschätzt</h3><div class="box">${['Aldi','Kaufland'].filter(x=>r.kosten[x]).map(x=>`<div class="kv"><span>${x}</span><b class="num">${esc(r.kosten[x])}</b></div>`).join('')}<div class="kv"><span>Gesamt</span><b class="num">${esc(r.kosten.gesamt)}</b></div></div>${r.kosten.hinweis?`<p class="hint" style="margin:8px 4px 0">${esc(r.kosten.hinweis)}</p>`:''}`;
+  if(r.kosten.gesamt)h+=`<h3 class="g"${ak?' style="margin-top:4px"':''}>Kosten, grob geschätzt</h3><div class="box">${['Aldi','Kaufland'].filter(x=>r.kosten[x]).map(x=>`<div class="kv"><span>${x}</span><b class="num">${esc(r.kosten[x])}</b></div>`).join('')}<div class="kv sum"><span>Gesamt</span><b class="num">${esc(r.kosten.gesamt)}</b></div></div>${r.kosten.hinweis?`<p class="hint" style="margin:8px 4px 0">${esc(r.kosten.hinweis)}</p>`:''}`;
   h+='<h3 class="g">Rezepte</h3>'+r.rezepte.map((x,i)=>`<details data-r="${i}"><summary><span style="flex:1">${esc(x.tag)} · ${esc(x.name)}</span><small>${x.min?x.min+' Min':''}</small></summary><div>
    <p class="hint" style="color:var(--ink)">${x.portionen} Portionen${x.p?' · '+x.p+' g Protein':''}${x.bis&&K.indexOf(x.bis)>K.indexOf(x.tag)?' · spätestens '+esc(dlabel(Math.max(K.indexOf(x.bis),0))):''}</p><p class="hint" style="margin-top:8px">${esc(x.zutaten)}</p><ol class="st" style="margin-top:10px">${x.schritte.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
    <div class="btns"><button class="ib" data-fr="${i}">${ic('s')}<span>${isFav(x.name)?'Favorit ✓':'Favorit'}</span></button>${ext(ck(x.name),ic('e')+'<span>Chefkoch</span>')}</div></div></details>`).join('');
@@ -246,17 +263,16 @@ function dOpt(){const p=Object.values(S.prefs.p),st=Sync.stand();
   <button class="li" id="o2"><span class="t"><b>Wünsche für die Vorschläge</b><small>${esc(S.wunsch||'Keine')}</small></span>${ic('r')}</button></div>
  <h3 class="g">Euer Geschmack</h3><div class="box">
   <button class="li" id="o3"><span class="t"><b>Vorlieben</b><small>${p.filter(x=>x>0).length} mögt ihr, ${p.filter(x=>x<0).length} lieber nicht${S.prefs.notes?' · '+esc(S.prefs.notes):''}</small></span>${ic('r')}</button>
-  <button class="li" id="o4"><span class="t"><b>Küchengeräte</b><small>${GER}</small></span></button></div>
+  <div class="li fest"><span class="t"><b>Küchengeräte</b><small>${GER}</small></span></div></div>
  <h3 class="g">Erinnerungen</h3><div class="box"><button class="li" id="o5"><span class="t"><b>Kurzbefehl „${SCN}“</b><small>Schreibt die Liste in „Gemeinsam Einkaufen“</small></span>${ic('r')}</button></div>
- <h3 class="g">Daten</h3><div class="box"><button class="li" id="o6"><span class="t"><b>Verbindung zu GitHub</b><small>${Sync.an()?esc(Sync.cfg().repo):'Für KI-Vorschläge und Abgleich nötig'}</small></span>${ic('r')}</button>
-  <button class="li" id="o7"><span class="t"><b>Sicherung kopieren</b><small>Alles als Text</small></span>${ic('r')}</button><button class="li" id="o8"><span class="t"><b>Sicherung einfügen</b><small>Auf neuem Gerät wiederherstellen</small></span>${ic('r')}</button></div>
- <details><summary>So entstehen die Vorschläge</summary><div><p class="hint">Die App legt einen Auftrag in deinem privaten Repository ab. Eine GitHub Action fragt damit ChatGPT über die OpenAI-API (gpt-6-luna) und legt die Antwort zurück. Dein OpenAI-Schlüssel liegt als Secret im Repository, die App sieht ihn nie.</p></div></details>
+ <h3 class="g">Daten</h3><div class="box"><button class="li" id="o6"><span class="t"><b>Verbindung zu GitHub</b><small>${Sync.an()?esc(Sync.cfg().repo):'Für KI-Vorschläge und Abgleich nötig'}</small></span>${ic('r')}</button></div>
+ <details><summary>Datensicherung und Technik</summary><div><div class="btns" style="margin-top:0"><button class="ib" id="o7">Sicherung kopieren</button><button class="ib" id="o8">Sicherung einfügen</button></div>
+ <p class="hint" style="margin-top:12px">Vorschläge, Rezepte, Mengen und Preise schreibt eine KI (ChatGPT, gpt-6-luna) und können falsch sein. Die App legt dafür einen Auftrag in deinem privaten Repository ab, eine GitHub Action holt die Antwort. Dein OpenAI-Schlüssel liegt dort als Secret, die App sieht ihn nie.</p></div></details>
  <button class="ib red w hold" id="o9" style="margin-top:22px"><span>Halten: Neue Woche starten</span></button>
  <p class="hint" style="margin:8px 4px 0">Löscht Auswahl, Vorrat und Liste. Vorlieben und Favoriten bleiben.</p></div>`;
  $('#o1').onclick=shStart;$('#o2').onclick=shWunsch;$('#o3').onclick=shPrefs;$('#o5').onclick=shKurz;$('#o6').onclick=shSync;
- $('#o4').onclick=()=>toast('Die Vorschläge nutzen nur diese Geräte');
  $('#o7').onclick=async()=>{const t=JSON.stringify(S);try{await navigator.clipboard.writeText(t);toast('Sicherung kopiert. In Notizen einfügen und aufheben.')}catch(e){openSheet('Sicherung',`<p class="hint">Text markieren und kopieren.</p><textarea class="sel" id="bT" readonly style="min-height:180px;margin-top:8px">${esc(t)}</textarea>`,()=>$('#bT').select())}};
- $('#o8').onclick=()=>openSheet('Sicherung einfügen',`<label class="f" for="bI" style="margin-top:0">Kopierten Text hier einfügen</label><textarea id="bI" style="min-height:140px"></textarea><p class="hint" style="margin-top:8px">Ersetzt alles auf diesem Gerät.</p><button class="ib acc w" id="bO" style="margin-top:12px">Wiederherstellen</button>`,()=>{$('#bO').onclick=()=>{let j;try{j=JSON.parse($('#bI').value)}catch(e){}if(!j||typeof j!=='object'||!j.start){toast('Das ist keine Sicherung dieser App');return}closeSheet();undo('Sicherung geladen',()=>{S=cleanS(j)})}});
+ $('#o8').onclick=()=>openSheet('Sicherung einfügen',`<label class="f" for="bI" style="margin-top:0">Kopierten Text hier einfügen</label><textarea id="bI" style="min-height:140px"></textarea><p class="hint" style="margin-top:8px">Ersetzt alles auf diesem Gerät.</p><button class="ib w hold" id="bO" style="margin-top:12px"><span>Halten: Übernehmen</span></button>`,()=>{hold($('#bO'),()=>{let j;try{j=JSON.parse($('#bI').value)}catch(e){}if(!j||typeof j!=='object'||!j.start){toast('Das ist keine Sicherung dieser App');return}closeSheet();undo('Sicherung geladen',()=>{S=cleanS(j)})})});
  hold($('#o9'),()=>undo('Neue Woche gestartet',()=>{S=cleanS({prefs:S.prefs,favs:S.favs,mittag:S.mittag,obst:S.obst,belag:S.belag});go('Vorrat')}))}
 function shStart(){const n=new Date();let h='<div class="chips">';for(let i=0;i<8;i++){const d=new Date(n);d.setDate(n.getDate()+i);const v=iso(d);h+=`<button class="chip" data-v="${v}" aria-pressed="${S.start===v}">${i===0?'Heute':i===1?'Morgen':WD[d.getDay()]} ${d.getDate()}.${d.getMonth()+1}.</button>`}
  openSheet('Woche beginnt am',h+`</div><label class="f" for="sD">Anderes Datum</label><input type="date" id="sD" value="${esc(S.start)}"><p class="hint" style="margin-top:10px">Am ersten Tag ist der Großeinkauf. Die Abende bleiben den Wochentagen zugeordnet.</p>`,el=>{
@@ -268,7 +284,7 @@ function shPrefs(){const html=()=>`<p class="hint">Einmal tippen: mögt ihr. Zwe
  openSheet('Vorlieben',html(),el=>{$$('[data-t]',el).forEach(b=>b.onclick=()=>{const t=b.dataset.t,v=S.prefs.p[t]||0,n=v===0?1:v===1?-1:0;n?S.prefs.p[t]=n:delete S.prefs.p[t];b.setAttribute('aria-pressed',n>0);b.classList.toggle('no',n<0);LS.set('state',S)});
   $('#pO',el).onclick=()=>{S.prefs.notes=$('#pN',el).value.trim();S.prefs.done=true;save();draw();closeSheet()}})}
 function shKurz(){openSheet('Kurzbefehl einrichten',`<p class="hint">Einmal in der Shortcuts-App anlegen. Danach schreibt die App jede Liste mit einem Tipp in deine Erinnerungen.</p>
- <ol class="st" style="margin-top:10px"><li>Shortcuts öffnen, oben auf <b>+</b>, Name: <b>${SCN}</b></li><li>Aktion <b>Get Clipboard</b></li><li><b>Split Text</b> by <b>New Lines</b></li><li><b>Repeat with Each</b>, darin:</li><li><b>Split Text</b> (Repeat Item) by <b>Custom</b> mit dem Zeichen <b>|</b></li><li><b>Get Item from List</b>: First Item, dann noch einmal mit Last Item</li><li><b>Add New Reminder</b>: Titel = First Item, List = <b>Gemeinsam Einkaufen</b>, unter Show More: Notes = Last Item</li></ol>
+ <ol class="st" style="margin-top:10px"><li>Shortcuts öffnen, oben auf <b>+</b>, Name: <b>${SCN}</b></li><li>Aktion <b>Get Clipboard</b></li><li><b>Split Text</b> by <b>New Lines</b></li><li><b>Repeat with Each</b>, darin:</li><li><b>Split Text</b> (Repeat Item) by <b>Custom</b>, als Zeichen <b>|</b> eintippen</li><li><b>Get Item from List</b>: First Item, dann noch einmal mit Last Item</li><li><b>Add New Reminder</b>: Titel = First Item, List = <b>Gemeinsam Einkaufen</b>, unter Show More: Notes = Last Item</li></ol>
  <p class="hint" style="margin-top:10px">Hast du den Kurzbefehl schon von der alten Version, passt er weiter.</p>`)}
 function shSync(){const c=Sync.cfg();openSheet('Verbindung zu GitHub',`<p><span class="sync ${Sync.stand().cls}" id="oSync"><i></i><span>${esc(Sync.stand().txt)}</span></span></p>
  <p class="hint" style="margin-top:8px">Dein Stand und die KI-Aufträge landen in deinem privaten Repository. Den Schlüssel gibst du auf jedem Gerät einmal ein. Er bleibt dort.</p>
@@ -284,7 +300,7 @@ function shSync(){const c=Sync.cfg();openSheet('Verbindung zu GitHub',`<p><span 
  if($('#ghOff'))$('#ghOff').onclick=()=>{Sync.trenne();closeSheet();draw();toast('Getrennt. Ohne Verbindung gibt es keine Vorschläge.')}})}
 
 /* ---------- KI-Aufträge ---------- */
-let job=LS.get('job',null);if(!job||!/^[a-z0-9]{6,32}$/.test(job.id||'')||Date.now()-job.t0>6*60000)job=null;
+let job=LS.get('job',null);if(!job||!/^[a-z0-9]{6,32}$/.test(job.id||'')||Date.now()-job.t0>864e5||!['woche','tag','idee','liste'].includes(job.art))job=null; /* Antworten liegen einen Tag bereit */
 const fortschritt=()=>{if(!job)return 0;const t=(Date.now()-job.t0)/1000;return Math.min(.97,1-Math.exp(-t/job.exp*1.6))};
 const stufe=()=>{const t=(Date.now()-job.t0)/1000;return t<6?'Auftrag geht an GitHub …':t<25?'Die Action startet …':t<job.exp*1.5?'Die KI schreibt …':'Dauert heute etwas länger …'}
 function prefText(){const p=S.prefs.p,a=Object.keys(p).filter(k=>p[k]>0),n=Object.keys(p).filter(k=>p[k]<0);
@@ -294,7 +310,7 @@ function vctx(k){const it=plan(k).it,frei=it.filter(v=>v.rest>0.001),weg=it.filt
  +(frei.length?' Plane freien Vorrat zuerst ein. Trag in "vu" jede Zutat ein, die auch im Vorrat ist: "was" = Name genau wie in Anführungszeichen, "menge" = gesamte Menge, die das Gericht davon braucht, als Zahl in der Einheit aus der Klammer (bei unbekannter Menge 0). Sonst bleibt "vu" leer.':' "vu" bleibt leer.')}
 const vNamen=()=>[...new Set(vItems().map(v=>v.n))];
 const FORM=d=>`{"n":"Gerichtname","t":"H","min":25,"p":40,"g":true,"ge":"Herd","s":"${d}","vu":[],"gz":["Sojasoße"]}`;
-const FELD=()=>`t = H (Hähnchen/Pute), F (Fisch/Meeresfrüchte) oder V (vegetarisch); min = Kochzeit; p = Protein pro Portion in g; g = gemüsereich; ge = Hauptgerät; gz = 2 bis 6 lange haltbare Grundzutaten dieses Gerichts aus dem Vorratsschrank (Gewürze, Saucen, Reis, Nudeln, Mehl), nie Frisches, nie Öl, Salz oder Pfeffer; s = letzter Wochentag (Reihenfolge ${K.join(', ')}), bis zu dem die am ${K[0]} gekauften Zutaten ohne Einfrieren gut bleiben. s richtet sich nur nach der empfindlichsten Zutat, nicht nach dem Abend: frischer Fisch ${K[1]}, frisches Hähnchen ${K[2]}, Pilze und Spinat ${K[3]}, sonst (TK, Tofu, Eier, Konserven, festes Gemüse) ${K[6]}. Schreib das Küchengerät nicht in den Namen.`;
+const FELD=()=>`t = H (Hähnchen/Pute), F (Fisch/Meeresfrüchte) oder V (vegetarisch); min = Kochzeit; p = Protein pro Portion in g; g = gemüsereich; ge = Hauptgerät; gz = 2 bis 6 lange haltbare Grundzutaten dieses Gerichts aus dem Vorratsschrank (Gewürze, Saucen, Reis, Nudeln, Mehl), nie Frisches, nie Öl, Salz oder Pfeffer; s = letzter Wochentag (Reihenfolge ${K.join(', ')}), bis zu dem die am ${K[0]} gekauften Zutaten ohne Einfrieren gut bleiben. s richtet sich nur nach der empfindlichsten Zutat, nicht nach dem Abend: frischer Fisch ${K[1]}, frisches Hähnchen ${K[2]}, Pilze und Spinat ${K[3]}, sonst (TK, Tofu, Eier, Konserven, festes Gemüse) ${K[6]}. Schreib das Küchengerät nicht in den Namen. Name höchstens 55 Zeichen.`;
 /* Feste Antwortformate: ChatGPT muss sich daran halten */
 const T_={type:'string'},N_={type:'integer'},A_=(items,x={})=>({type:'array',items,...x}),O_=p=>({type:'object',properties:p,required:Object.keys(p),additionalProperties:false});
 const sTag=()=>({type:'string',enum:[...K]});
@@ -340,8 +356,8 @@ async function kiStart(art,label,calls,exp,meta={}){if(job||sendet){toast('Warte
 let wt=0,pt=0;
 function warten(){clearTimeout(wt);clearInterval(pt);if(!job)return;
  pt=setInterval(()=>{if(!job)return clearInterval(pt);const v=Math.round(fortschritt()*100);$$('.kpc').forEach(e=>e.textContent=v+' %');$$('.kpb').forEach(e=>e.style.width=v+'%');$$('.kst').forEach(e=>e.textContent=stufe());$('#tbList').style.setProperty('--p',fortschritt())},500);
- const tick=async()=>{if(!job)return;const j=job;let d=null;try{d=await Sync.KI.abholen(j.id)}catch(e){if(Date.now()-j.t0>6*60000){fertig(null,e.message);return}}
-  if(job!==j)return;if(d){fertig(d);return}if(Date.now()-j.t0>6*60000){fertig(null,'Die KI hat nicht geantwortet. Schau unter Actions in wocheneinkauf-daten nach oder versuch es nochmal.');return}
+ const tick=async()=>{if(!job)return;const j=job;let wegen='';let d=null;try{d=await Sync.KI.abholen(j.id)}catch(e){if(e.status===401||e.status===403||(e.status&&Date.now()-j.t0>6*60000)){fertig(null,e.message);return}wegen='netz'}
+  if(job!==j)return;if(d){fertig(d);return}if(d===null&&!wegen&&Date.now()-j.t0>6*60000){fertig(null,'Die KI hat nicht geantwortet. Schau unter Actions in wocheneinkauf-daten nach oder versuch es nochmal.');return}
   wt=setTimeout(tick,Date.now()-j.t0<15000?6000:3000)};
  wt=setTimeout(tick,Math.max(0,8000-(Date.now()-job.t0)))}
 const pj=t=>{const a=t.indexOf('{'),b=t.lastIndexOf('}');return JSON.parse(t.slice(a,b+1))};
@@ -351,7 +367,7 @@ function fertig(d,fehler){const j=job;job=null;LS.set('job',null);clearInterval(
  let msg='';try{msg=AUF[j.art](get,j)||''}catch(e){msg='Die Antwort der KI war unvollständig. Bitte nochmal versuchen.'}
  if(fail)msg=KIF[/form-kein-sk/.test(fail.err)?'kein-sk':String(fail.err).split(' ')[0]]||msg||'Ein Teil kam nicht zurück. Bitte nochmal versuchen.';
  S=cleanS(S);save();draw();if(sheet&&sheet.kiRedraw)sheet.kiRedraw();if(msg)toast(msg);else if(j.art==='liste'){if(sheet)toastAct('Die Einkaufsliste ist fertig','Öffnen',shListe);else shListe()}}
-const KIF={'kein-zugriff':'Der OpenAI-Schlüssel darf dieses Modell nicht nutzen. Leg ihn mit vollen Rechten (All) neu an.','kein-sk':'Im Secret OPENAI_API_KEY steht kein OpenAI-Schlüssel. Er beginnt mit sk-.','kein-schluessel':'Im Daten-Repository fehlt das Secret OPENAI_API_KEY.','schluessel-ungueltig':'Der OpenAI-Schlüssel ist ungültig. Leg im Daten-Repository einen neuen an.','guthaben-leer':'Das OpenAI-Guthaben ist aufgebraucht.','zeitlimit':'ChatGPT hat zu lange gebraucht. Bitte nochmal versuchen.','zu-lang':'Die Antwort war zu lang. Bitte nochmal versuchen.'};
+const KIF={'kein-zugriff':'Der OpenAI-Schlüssel darf dieses Modell nicht nutzen. Leg ihn mit vollen Rechten (All) neu an.','kein-sk':'Im Secret OPENAI_API_KEY steht kein OpenAI-Schlüssel. Er beginnt mit sk-.','kein-schluessel':'Im Daten-Repository fehlt das Secret OPENAI_API_KEY.','schluessel-ungueltig':'Der OpenAI-Schlüssel ist ungültig. Leg im Daten-Repository einen neuen an.','tageslimit':'Für heute sind genug Vorschläge geholt. Morgen geht es weiter.','guthaben-leer':'Das OpenAI-Guthaben ist aufgebraucht.','zeitlimit':'ChatGPT hat zu lange gebraucht. Bitte nochmal versuchen.','zu-lang':'Die Antwort war zu lang. Bitte nochmal versuchen.'};
 const AUF={
  woche(get,j){const ok=[],no=[];for(const k of j.tage){const o=get(j.teil[k]),l=o&&Array.isArray(o[k])?o[k].map(cleanDish).filter(Boolean).slice(0,5).map(d=>({...d,s:frist(d.s,d)})):[];
    if(l.length){S.sets[k]=l;S.seen[k]=(S.seen[k]||[]).concat(l.map(d=>d.n));if(S.pick[k]!==5)delete S.pick[k];ok.push(k)}else no.push(k)}
@@ -415,4 +431,9 @@ async function pdf(){const b=$('#rPdf');b.disabled=true;try{const J=await ladePd
 function fixH(){document.documentElement.style.setProperty('--app-h',(document.documentElement.clientHeight||innerHeight)+'px');glide()}
 addEventListener('resize',fixH);addEventListener('orientationchange',()=>setTimeout(fixH,300));
 Sync.start();go(tab);fixH();if(job)warten();
-if('serviceWorker'in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})})}
+if('serviceWorker'in navigator){const sw=navigator.serviceWorker,alt=!!sw.controller;let frisch=Date.now(),lud=false;
+ const neu=()=>{if(!lud){lud=true;location.reload()}};
+ addEventListener('load',()=>sw.register('sw.js').catch(()=>{}));
+ /* Neue Version: direkt nach dem Öffnen still übernehmen, mitten in der Bedienung nur anbieten */
+ sw.addEventListener('controllerchange',()=>{if(!alt)return;const e=document.activeElement;Date.now()-frisch<8000&&!sheet&&!(e&&/INPUT|TEXTAREA/.test(e.tagName))?neu():toastAct('Neue Version ist da','Laden',neu)});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;frisch=Date.now();if(job)warten();sw.getRegistration().then(r=>r&&r.update()).catch(()=>{})})}

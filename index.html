@@ -5,6 +5,8 @@
 <!-- Nur diese Dienste sind erlaubt. Neuer Dienst: hier und in RL (sync.js) eintragen. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'none'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
+<!-- Private App (Haushalt): nicht in Suchmaschinen -->
+<meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Wocheneinkauf</title>
 <meta name="theme-color" content="#0b0b0e">
@@ -20,7 +22,7 @@
    Flächen trennen sich über Helligkeit: s1 Karten, s2 Knöpfe und Felder, s3 gewählt. Rahmen nur für Auswahl. */
 :root{--bg:#0b0b0e;--ink:#f5f5f7;--mute:#a1a1aa;--line:#ffffff14;--s1:#17171c;--s2:#222228;--s3:#34343d;--glass:#1c1c22e0;
  --r1:10px;--r2:14px;--r3:20px;--r4:28px;
- --acc:#5ad18a;--tint:#5ad18a24;--accink:#04210f;--acclt:#b5f0cc;--red:#ff6b6f;--ok:#46c37b;--gold:#f2c14e;color-scheme:dark;
+ --acc:#5ad18a;--tint:#5ad18a24;--accink:#04210f;--acclt:#b5f0cc;--red:#ff8084;--ok:#46c37b;--w:820px;--kurve:cubic-bezier(.2,.8,.2,1);--gold:#f2c14e;color-scheme:dark;
  --rl:max(12px,env(safe-area-inset-left));--rr:max(12px,env(safe-area-inset-right));
  --tbh:calc(64px + max(12px,env(safe-area-inset-bottom)));--frei:calc(var(--tbh) + 24px)} /* Platz der Tab-Leiste */
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -54,33 +56,31 @@ header.top{flex:none;position:relative;z-index:20;background:var(--bg);padding:c
 .money{display:block;background:var(--s1);border-radius:var(--r1);padding:5px 10px;height:48px;overflow:hidden;border:1px solid transparent}
 .money small{display:block;font-size:11.5px;line-height:17px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .money b{display:block;font-size:15px;line-height:20px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.money b.bad{color:var(--red)}.money b.good{color:var(--ok)}
+.money b.good{color:var(--ok)}
 .money[aria-current=true]{border-color:var(--acc);background:var(--tint)}
+
+.pbx.voll{box-shadow:0 0 10px #5ad18a66}
 
 /* ---------- Ansichten: laufen unter der schwebenden Leiste durch ---------- */
 #stage{flex:1;position:relative;overflow:hidden}
-.v,.layer{position:absolute;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:8px var(--rr) var(--frei) var(--rl)}
-.v>.in,.layer>.in{max-width:760px;margin:0 auto}
-.layer{background:var(--bg);z-index:10;padding-top:0}
-.layer.go{animation:lay .24s cubic-bezier(.2,.8,.3,1)}
-@keyframes lay{from{transform:translateX(26px);opacity:0}}
-.lh{position:sticky;top:0;z-index:3;background:var(--bg);display:flex;align-items:center;gap:12px;padding:8px 0;margin:0 auto 6px;max-width:760px}
-.lh h2,.vt{flex:1;font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1.2}
-.vt{display:flex;align-items:baseline;gap:10px;margin:6px 4px 4px}.vt small{font-size:13px;font-weight:400;letter-spacing:0;color:var(--mute);margin-left:auto}
-.lh h2 small{display:block;font-size:13px;font-weight:400;letter-spacing:0;color:var(--mute);margin-top:2px}
-.ib{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:44px;min-height:44px;padding:0 14px;border-radius:var(--r2);background:var(--s2);font-weight:500;font-size:15px;text-decoration:none;text-align:center;white-space:nowrap;transition:transform .12s}
-.ib:active,.money:active,.chip:active{transform:scale(.97)}
-.li:active{background:var(--s2)}
-.ib.sq{padding:0;width:44px}.ib.xb,.lh .ib{border-radius:50%}
+.v{position:absolute;inset:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:8px var(--rr) var(--frei) var(--rl)}
+.v>.in{max-width:var(--w);margin:0 auto}
+.ib{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:44px;min-height:44px;padding:0 14px;border-radius:var(--r2);background:var(--s2);font-weight:500;font-size:15px;text-decoration:none;text-align:center;white-space:nowrap;transition:transform .12s var(--kurve)}
+.money,.chip,.seg button,.star,.tb svg.i{transition:transform .12s var(--kurve)}
+.ib:active,.money:active,.chip:active,.seg button:active{transform:scale(.97)}
+.star:active,.tb:active svg.i{transform:scale(.88)}
+.pb:active .pgt b,details summary:active{opacity:.7}
+.pop{animation:pop .32s var(--kurve)}
+@keyframes pop{0%{transform:scale(.8)}55%{transform:scale(1.15)}}
+.li:active{background:var(--s2)}.li.fest:active{background:none}
+.ib.sq{padding:0;width:44px}.ib.xb{border-radius:50%}
 .ib.acc{background:var(--acc);color:var(--accink);font-weight:700}
 .ib.w{width:100%}
 .ib.red{color:var(--red)}
 .ib[disabled]{opacity:.45}
 .btns .ib{padding:0 8px;font-size:14px;gap:6px}
 .btns{display:grid;gap:8px;grid-template-columns:1fr 1fr;margin-top:10px}
-.ib.prog{position:relative;overflow:hidden;background:var(--s2);color:var(--ink)}
-.ib.prog::before{content:"";position:absolute;inset:0;background:var(--tint);transform:scaleX(var(--p,0));transform-origin:left;transition:transform .5s ease}
-.ib.prog>*{position:relative}
+.btns.eins{grid-template-columns:1fr}
 
 .seg{display:flex;background:var(--s2);border-radius:var(--r2);padding:3px;gap:2px}
 .seg button{flex:1 1 auto;min-height:44px;border-radius:11px;font-size:14px;font-weight:500;color:var(--mute);text-align:center;padding:0 6px;white-space:nowrap}  /* 14 − 3 = 11 */
@@ -90,6 +90,7 @@ header.top{flex:none;position:relative;z-index:20;background:var(--bg);padding:c
 .chip[aria-pressed=true]{background:var(--tint);border-color:var(--acc);color:var(--acclt)}
 .chip[aria-pressed=true]::before{content:"✓";font-weight:700}
 .chip.no{background:#ff6b6f1f;border-color:var(--red);color:#ffc2c3}.chip.no::before{content:"✕";font-weight:700}
+.chip.fe[aria-pressed=true]::before{content:"+"} /* kommt auf die Liste */
 .chip.fe[aria-pressed=true]{background:#ff6b6f1f;border-color:var(--red);color:#ffc2c3}
 
 /* ---------- Listen ---------- */
@@ -105,22 +106,22 @@ h3.g span{font-weight:400;font-size:13px;margin-left:auto}
 .li>.t{flex:1}
 .li .t b{font-weight:600;display:block;line-height:1.35;font-size:15px}
 .li .t small{display:block;font-size:12.5px;color:var(--mute);line-height:1.35;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.li.fest .t small{-webkit-line-clamp:none}
 .li .t b.mu{color:var(--mute);font-weight:500}
-.li .r{color:var(--mute);font-size:13px;text-align:right;flex:none}
 .li>svg.i{color:#7c7c86;width:20px;height:20px}
 .dl{flex:none;width:44px;height:44px;border-radius:12px;background:var(--s2);display:grid;place-items:center;line-height:1.1;text-align:center}
 .dl b{font-size:15px;font-weight:700;display:block}.dl small{font-size:11px;color:var(--mute);display:block}
 .li.on .dl{background:var(--tint);color:var(--acclt)}.li.on .dl small{color:var(--acclt)}
-.tg{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-weight:600;line-height:20px;height:20px;padding:0 7px;border-radius:6px;background:#ffffff12;color:#c6cad3;margin:4px 4px 0 0;vertical-align:top}
-.tg.g{background:#1f3d2b;color:#7ee2a6}.tg.au{background:#3a3014;color:var(--gold)}.tg.o{background:#2c2440;color:#c8b8ff}.tg.x{background:#2a2d36;color:#8e93a0}
+.tg{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-weight:600;line-height:20px;min-height:20px;padding:0 7px;border-radius:6px;background:#ffffff12;color:#c6cad3;margin:4px 4px 0 0;vertical-align:top}
+.tg.g{background:#1f3d2b;color:#7ee2a6}.tg.au{background:#3a3014;color:var(--gold)}.tg.o{background:#2c2440;color:#c8b8ff}.tg.x{background:#2a2d36;color:#b4b9c5}
 .tg svg{width:12px;height:12px;stroke-width:2.4}
 .hint{font-size:14px;color:var(--mute);line-height:1.45;max-width:65ch}
 .warn{background:var(--tint);border-radius:var(--r2);padding:12px 14px;font-size:14px;line-height:1.45;color:var(--acclt);display:flex;gap:10px}
+.warn .ib{display:flex;width:fit-content;margin-top:10px;background:var(--s3);color:var(--ink)}
 .warn svg{color:var(--acc);margin-top:-1px}
-.warn.bad{background:#ff6b6f1a;color:#ffc2c3}.warn.bad svg{color:var(--red)}
 .empty{text-align:center;color:var(--mute);padding:26px 16px}.empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}
 .kv{display:flex;justify-content:space-between;gap:16px;padding:11px 16px;font-size:15px}
-.kv span{color:var(--mute)}.kv b{font-weight:500;text-align:right}
+.kv span{color:var(--mute)}.kv b{font-weight:500;text-align:right}.kv.sum span{color:var(--ink)}.kv.sum b{font-weight:700}
 .bul li{position:relative;padding:5px 0 5px 18px;line-height:1.45}
 .bul li::before{content:"";position:absolute;left:3px;top:14px;width:5px;height:5px;border-radius:3px;background:var(--mute)}
 ol.st{counter-reset:s}ol.st li{counter-increment:s;position:relative;padding:6px 0 6px 34px;line-height:1.45}
@@ -150,8 +151,6 @@ details .ib,.sh .ib:not(.acc){background:var(--s3)}
 .li.row:active{background:none}.li.row>.pk:active{background:var(--s2)}.sh .li.row>.pk:active{background:var(--s3)}
 .chips+.hint,.hint+.chips{margin-top:8px}
 p.sub{font-size:12.5px;color:var(--mute);margin:12px 0 6px}
-.vchip{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.tg{height:auto;min-height:20px}
 .li .t small.vo{color:var(--acclt)}
 /* ---------- KI-Fortschritt ---------- */
 .kib{background:var(--s1);border-radius:var(--r3);padding:14px 16px;margin-bottom:10px}
@@ -171,11 +170,12 @@ p.sub{font-size:12.5px;color:var(--mute);margin:12px 0 6px}
 .tbi{position:absolute;top:6px;bottom:6px;border-radius:26px;background:#ffffff14;left:var(--l,0);right:var(--r,100%);transition:left .32s cubic-bezier(.3,.7,.2,1),right .32s cubic-bezier(.3,.7,.2,1),opacity .2s;pointer-events:none}
 
 /* ---------- Schwebendes Blatt ---------- */
-.sh{position:fixed;inset:0;height:var(--app-h,100dvh);z-index:40;background:#05060acc;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .22s;padding:calc(12px + env(safe-area-inset-top)) var(--rr) max(12px,env(safe-area-inset-bottom)) var(--rl)}
+.sh{position:fixed;inset:0;height:var(--app-h,100dvh);z-index:40;background:#05060acc;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .3s var(--kurve);padding:calc(12px + env(safe-area-inset-top)) var(--rr) max(12px,env(safe-area-inset-bottom)) var(--rl)}
 .sh.on{opacity:1}
-.sh .pn{width:100%;max-width:560px;max-height:100%;overflow:auto;background:var(--s1);border-radius:var(--r4);padding:0 16px 16px;transform:translateY(28px);transition:transform .24s cubic-bezier(.2,.8,.3,1);overscroll-behavior:contain}
+.sh .pn{width:100%;max-width:560px;max-height:100%;overflow:auto;background:var(--s1);border-radius:var(--r4);padding:0 16px 16px;transform:translateY(calc(100% + 24px));transition:transform .32s var(--kurve);overscroll-behavior:contain}
 .sh.on .pn{transform:none}.sh .pn:focus{outline:0}
-.sh .hd{position:sticky;top:0;z-index:2;background:var(--s1);display:flex;align-items:center;gap:8px;padding:14px 0 10px;margin-bottom:2px}.sh .hd h2{flex:1;font-size:21px;font-weight:700;letter-spacing:-.02em;line-height:1.25}
+.sh .hd::before{content:"";position:absolute;top:6px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:#ffffff3d}
+.sh .hd{touch-action:none;cursor:grab;position:sticky;top:0;z-index:2;background:var(--s1);display:flex;align-items:center;gap:8px;padding:18px 0 10px;margin-bottom:2px}.sh .hd h2{flex:1;font-size:21px;font-weight:700;letter-spacing:-.02em;line-height:1.25}
 .sh .hd h2 small{display:block;font-size:13px;font-weight:400;letter-spacing:0;color:var(--mute)}
 .sh .box,.sh details{border-radius:14px}      /* Blatt 28 − 16 = 12, mindestens halb = 14 */
 .sh .li:active{background:var(--s3)}
@@ -185,9 +185,12 @@ p.sub{font-size:12.5px;color:var(--mute);margin:12px 0 6px}
 .hold.down::before{transform:none;transition:transform 1s linear}
 .hold>*{position:relative}
 
-.toast{position:fixed;left:12px;right:12px;width:fit-content;max-width:min(480px,calc(100vw - 24px));margin:0 auto;bottom:calc(var(--tbh) + 10px);transform:translateY(16px);background:#f4f5f7;color:#111;border-radius:var(--r2);padding:4px 16px;min-height:44px;display:flex;align-items:center;gap:12px;font-size:14px;line-height:1.35;font-weight:500;opacity:0;pointer-events:none;transition:.22s;z-index:60}
+.toast{position:fixed;left:12px;right:12px;width:fit-content;max-width:min(480px,calc(100vw - 24px));margin:0 auto;bottom:calc(var(--tbh) + 10px);transform:translateY(16px);background:#f4f5f7;color:#111;border-radius:var(--r2);padding:4px 16px;min-height:44px;display:flex;align-items:center;gap:12px;font-size:14px;line-height:1.35;font-weight:500;opacity:0;pointer-events:none;transition:opacity .22s var(--kurve),transform .22s var(--kurve);z-index:60}
 .toast button{color:#0d6b35;font-weight:700;min-height:44px;padding:0 8px;margin-right:-8px}
 .toast.on{opacity:1;transform:none;pointer-events:auto}
+/* Toast verdeckt nichts: über Blättern oben, am Listenende bleibt Platz zum Weiterscrollen */
+body:has(.sh.on) .toast{bottom:auto;top:calc(10px + env(safe-area-inset-top))}
+body:has(.toast.on) .v{padding-bottom:calc(var(--frei) + 60px)}
 
 .sync{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
 .sync i{width:9px;height:9px;border-radius:50%;background:var(--mute);flex:none}
@@ -195,12 +198,14 @@ p.sub{font-size:12.5px;color:var(--mute);margin:12px 0 6px}
 .err{color:var(--red);font-size:14px;margin-top:6px}
 
 @media (min-width:900px){
- header.top{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center;padding-left:max(24px,calc(50% - 540px));padding-right:max(24px,calc(50% - 540px))}
+ header.top{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center;padding-left:max(24px,calc(50% - var(--w)/2));padding-right:max(24px,calc(50% - var(--w)/2))}
  .tiles{margin:0}.fade{display:none}
- .sh{align-items:center}
- .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}.two>*{margin-top:0}
+ .sh{align-items:center}.sh .pn{transform:translateY(24px)}.sh .hd{cursor:default}.sh .hd::before{display:none}
+ #vOpt>.in{max-width:680px}
 }
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* Weniger Bewegung: nichts wandert, nur sanft überblenden */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-property:opacity!important}.hold::before{transition:transform 1s linear!important}.sh .pn{transform:none}}
+@media (prefers-reduced-transparency:reduce){.tabbar{background:var(--s1);backdrop-filter:none;-webkit-backdrop-filter:none}.sh{background:#05060af2;backdrop-filter:none;-webkit-backdrop-filter:none}}
 /* Verschachtelte Ecken: innen = außen − Abstand, mindestens außen/2.
    Karte 20 → Feld darin 10 (20 − 16 = 4, also Mindestwert 10). Blatt 28 → Kasten 14. Leiste 32 → Kapsel 26 (32 − 6). Auswahl 14 → Knopf 11 (14 − 3). */
 </style>
@@ -210,13 +215,13 @@ p.sub{font-size:12.5px;color:var(--mute);margin:12px 0 6px}
   <button class="pb" id="pbx" aria-label="Woche einstellen"><span class="pgt"><b id="pbN">Woche</b><svg class="i" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg><span class="num" id="pbT"></span><span class="pc num" id="pbP"></span></span><span class="pbx"><i id="pbI"></i></span></button>
   <div class="tiles">
     <button class="money" id="tFe"><small>Fehlt im Vorrat</small><b class="num" id="tFeV">–</b></button>
-    <button class="money" id="tAb"><small>Abendessen</small><b class="num" id="tAbV">–</b></button>
     <button class="money" id="tLi"><small id="tLiK">Einkaufsliste</small><b id="tLiV">–</b></button>
+    <button class="money" id="tKo"><small>Kosten etwa</small><b class="num" id="tKoV">–</b></button>
   </div>
 </header>
 <div id="stage">
-    <section class="v" id="vVorrat" hidden></section>
-<section class="v" id="vWoche"></section>
+  <section class="v" id="vVorrat"></section>
+  <section class="v" id="vWoche" hidden></section>
   <section class="v" id="vRezepte" hidden></section>
   <section class="v" id="vOpt" hidden></section>
 </div>

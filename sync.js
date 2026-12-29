@@ -61,7 +61,7 @@ const Sync=(()=>{
   an,KI,flach,tief,stand:()=>zust,cfg:()=>({user:C.user,repo:C.repo}),
   melde(){if(!an()||!offen().length)return;ui('busy','Wird gleich abgeglichen');clearTimeout(timer);timer=setTimeout(()=>nach(()=>sha?schreib():lies().then(d=>{if(d)misch(d);return schreib()})),1500)},
   hole(neu){if(!an())return;ui('busy','Wird abgeglichen');return nach(async()=>{if(neu)await zweig();sha=null;const d=await lies();if(d)misch(d);await schreib()})},
-  verbinde(user,repo,tok){tok=tok||C.tok;if(!okUser(user))return'Prüfe den Benutzernamen.';if(!okRepo(repo))return'Prüfe den Namen des Repositorys.';if(!okTok(tok))return'Der Schlüssel beginnt mit github_pat_.';
+  verbinde(user,repo,tok){tok=tok||C.tok;if(!okUser(user))return'Prüfe den Benutzernamen.';if(!okRepo(repo))return'Prüfe den Namen des Repositorys.';if(!okTok(tok)||/^ghp_/.test(tok))return'Der Schlüssel beginnt mit github_pat_. Alte Schlüssel (ghp_) gelten für alle Repositorys und sind hier nicht erlaubt.';
    if(user!==C.user||repo!==C.repo)setzBasis(leer());C={user,repo,tok};LS.set('cfg',C);sha=null;this.hole(true);return''},
   trenne(){C={};clearTimeout(timer);LS.set('cfg',{});setzBasis(leer());sha=null;ui('','Nicht verbunden: speichert nur auf diesem Gerät')},
   start(){const c=LS.get('cfg',{})||{};C={user:c.user,repo:c.repo,tok:c.tok};const b=LS.get('basis',null);basis=b&&typeof b==='object'?b:leer();if(an())this.hole();
