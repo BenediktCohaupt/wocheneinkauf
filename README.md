@@ -27,3 +27,8 @@ Get Clipboard → Split Text by New Lines → Repeat with Each → Split Text (R
 
 ## Technik
 Eine Seite ohne Build: `index.html`, `app.js`, `sync.js`, `sw.js`, `lib/jspdf.umd.min.js` (jsPDF 4.2.1, lokal ausgeliefert). Siehe `SECURITY.md`.
+
+## Bedienung
+- Blätter schließen: ×, Escape, neben das Blatt tippen, am Kopf nach unten ziehen oder vom linken Rand nach rechts wischen.
+- Neue Versionen übernimmt die App direkt nach dem Öffnen; mitten in der Bedienung bietet sie „Laden“ an.
+- KI-Antworten liegen einen Tag bereit. Du kannst die App während eines Auftrags schließen und später weitermachen.
