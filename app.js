@@ -47,8 +47,8 @@ const EHN={Dose:'dosen|dose',Packung:'packungen|packung|pck|päckchen|pkg',Glas:
 const EH='kg|g|gramm|ml|l|liter|stück|stk|st|el|tl|'+Object.values(EHN).join('|');
 function lesV(t){const v=lesRoh(t),e=v.e.toLowerCase();if(!v.m)return v;
  if(e==='kg')return{...v,m:v.m*1000,e:'g'};if(e==='l'||e==='liter')return{...v,m:v.m*1000,e:'ml'};if(e==='gramm')return{...v,e:'g'};if(/^(stück|stk|st)$/.test(e))return{...v,e:''};for(const k in EHN)if(new RegExp('^('+EHN[k]+')$').test(e))return{...v,e:k};return{...v,e}}
-function lesRoh(t){t=String(t).replace(/^\s*(?:(?:ca\.?|circa|etwa|ungefähr|noch|mind\.?)\s+|ca\.|~)\s*/i,'').replace(/\(([^)]*\d[^)]*)\)/,' $1').replace(/(\d+)\s*[-–]\s*\d+/,'$1').replace(/\b(\d)\/(\d)\b/,(m,a,b)=>+b?String(Math.round(a/b*100)/100):m).replace(/\s+/g,' ').trim();const z=v=>ZW[v.toLowerCase()]||+v.replace(',','.')||0,Z='(\\d+(?:[.,]\\d+)?|½|'+Object.keys(ZW).filter(x=>x!=='½').join('|')+')';
- let m=t.match(new RegExp('^'+Z+'\\s*[x×]\\s*(.+)$','i'));if(m&&z(m[1]))return{n:m[2].trim(),m:z(m[1]),e:''};
+function lesRoh(t){t=String(t).replace(/(\d+)\s*½/g,'$1.5').replace(/\b(\d+)\s+(\d)\/(\d)\b/g,(m,g,a,b)=>+b?String(+g+Math.round(a/b*100)/100):m).replace(/\b(\d{1,3})\.(\d{3})(?=\s*(?:g|ml)\b)/gi,'$1$2').replace(/^\s*(?:(?:ca\.?|circa|etwa|ungefähr|noch|mind\.?)\s+|ca\.|~)\s*/i,'').replace(/\(([^)]*\d[^)]*)\)/,' $1').replace(/(\d+)\s*[-–]\s*\d+/,'$1').replace(/\b(\d)\/(\d)\b/,(m,a,b)=>+b?String(Math.round(a/b*100)/100):m).replace(/\s+/g,' ').trim();const z=v=>ZW[v.toLowerCase()]||+v.replace(',','.')||0,Z='(\\d+(?:[.,]\\d+)?|½|'+Object.keys(ZW).filter(x=>x!=='½').join('|')+')';
+ let m=t.match(new RegExp('^'+Z+'\\s*[x×]\\s*(.+)$','i'));if(m&&z(m[1])){const i=lesRoh(m[2]);return{...i,m:z(m[1])*(i.m||1)}} /* 2 x 400 g */
  m=t.match(new RegExp('^'+Z+'\\s*(?:('+EH+')\\.?(?=\\s))?\\s+(.+)$','i'))||t.match(new RegExp('^(\\d+(?:[.,]\\d+)?)('+EH+')\\s+(.+)$','i'));if(m&&z(m[1]))return{n:m[3].trim(),m:z(m[1]),e:m[2]||''};
  m=t.match(new RegExp('^(.+?)[\\s:]+'+Z+'\\s*('+EH+')?\\.?$','i'));if(m&&z(m[2]))return{n:m[1].trim(),m:z(m[2]),e:m[3]||''};
  return{n:t,m:0,e:''}}
@@ -90,10 +90,10 @@ const chosen=()=>cookDays().filter(k=>picked(k));
 const doubled=k=>{const i=K.indexOf(k);return S.ab[k]==='k'&&i<6&&S.ab[K[i+1]]==='r'};
 const resteOk=k=>{const i=K.indexOf(k);return i>0&&S.ab[K[i-1]]==='k'};
 const ck=n=>'https://www.chefkoch.de/rs/s0/'+encodeURIComponent(n)+'/Rezepte.html';
-const bis=(d,k)=>{if(!d||!d.s)return'';const i=K.indexOf(d.s);if(i<0||(k&&i<=K.indexOf(k)))return'';return'bis '+dlabel(i)};
+const bis=(d,k)=>{if(!d||!d.s)return'';const i=K.indexOf(d.s),t=k?K.indexOf(k):-1;if(i<0||i===t)return'';return i>t?'bis '+dlabel(i):d.t==='H'?'einfrieren':d.t==='F'?'als TK kaufen':'frisch nur bis '+dlabel(i)};
 const isFav=n=>S.favs.some(f=>f.n===n);
 /* Vorrat mit Mengen. Gleiche Einträge zusammengezählt, Kommas in Zahlen (1,5 kg) trennen nicht */
-function vItems(){const o=[];for(const t of S.vorrat.replace(/(\d),(\d)/g,'$1\u0001$2').split(/[,;\n]|\s+und\s+/)){const x=t.replace(/\u0001/g,',').trim();if(!x||/^(nichts|nix|weiß nicht|weiss nicht|-)$/i.test(x))continue;const v=lesV(x.slice(0,60)),g=o.find(y=>nrm(y.n)===nrm(v.n)&&y.e===v.e&&y.m&&v.m);g?g.m+=v.m:o.push(v)}return o.slice(0,30)}
+function vItems(){const o=[];for(const t of S.vorrat.replace(/([A-ZÄÖÜ][a-zäöüß]+\s+\d+),(\d+\s+)([A-ZÄÖÜ][a-zäöüß]+)/g,(m,a,b,w)=>new RegExp('^('+EH+')$','i').test(w)?m:a+', '+b+w).replace(/(\d),(\d)/g,'$1\u0001$2').split(/[,;\n]|\s+und\s+/)){const x=t.replace(/\u0001/g,',').trim();if(!x||/^(nichts|nix|weiß nicht|weiss nicht|-)$/i.test(x))continue;const v=lesV(x.slice(0,60)),g=o.find(y=>nrm(y.n)===nrm(v.n)&&y.e===v.e&&y.m&&v.m);g?g.m+=v.m:o.push(v)}return o.slice(0,30)}
 const zahl=x=>String(Math.round(x*100)/100).replace('.',','),nurM=(m,v)=>m>=1000&&(v.e==='g'||v.e==='ml')?zahl(m/1000)+(v.e==='g'?' kg':' l'):zahl(m)+(v.e?' '+(m!==1&&EHP[v.e]||v.e):''),mng=(m,v)=>(m?nurM(m,v)+' ':'')+v.n;
 /* Verteilt den Vorrat in Kochreihenfolge auf die gewählten Abende: je Tag, was aus dem Vorrat kommt und was fehlt */
 function plan(except,statt){const it=vItems().map(v=>({...v,rest:v.m||1})),tag={};
@@ -155,7 +155,7 @@ function glide(){const b=$(`.tb[data-t=${tab}]`),i=$('#tbi'),n=$('#nav');if(!b)r
 function go(t){const same=t===tab;closeSheet(true);tab=t;LS.set('tab',t);for(const k in V)V[k].hidden=k!==t;$$('.tb[data-t]').forEach(b=>b.dataset.t===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));if(same)V[t].scrollTop=0;draw();glide()}
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('.tb[data-t]');if(b)go(b.dataset.t)});
 $('#tbList').onclick=()=>hauptknopf();
-document.addEventListener('click',e=>{if(e.target.closest('[data-nw]'))neueWoche();else if(e.target.closest('[data-kix]')){job=null;LS.set('job',null);warten();$('#tbList').style.removeProperty('--p');draw();if(sheet&&sheet.kiRedraw)sheet.kiRedraw();toast('Auftrag abgebrochen')}});
+document.addEventListener('click',e=>{if(e.target.closest('[data-nw]'))neueWoche();else if(e.target.closest('[data-kix]')){jobWeg();draw();if(sheet&&sheet.kiRedraw)sheet.kiRedraw();toast('Auftrag abgebrochen')}});
 const DR={Woche:()=>dWoche(),Vorrat:()=>dVorrat(),Rezepte:()=>dRez(),Opt:()=>dOpt()};
 function draw(){const v=V[tab],y=v.scrollTop;DR[tab]();v.scrollTop=y;head()}
 
@@ -221,7 +221,7 @@ function shTag(k){const i=K.indexOf(k);
  openSheet(WDL[k]+', '+datum(i).getDate()+'.'+(datum(i).getMonth()+1)+'.',html(),init,'Abendessen');sheet.kiTag=k;sheet.kiRedraw=()=>redrawSheet(html(),init)}
 const pop=q=>{const e=sheet&&$(q,sheet);if(e)e.classList.add('pop')};
 function favUm(d){if(!d)return;const i=S.favs.findIndex(f=>f.n===d.n);if(i>=0){S.favs.splice(i,1);toast('Aus Favoriten entfernt')}else{const r=S.res&&S.res.rezepte.find(r=>r.name===d.n);S.favs.unshift({...d,own:undefined,at:Date.now(),...(r?{rez:{zutaten:r.zutaten,schritte:r.schritte,po:r.portionen}}:{})});toast('Als Favorit gemerkt')}S=cleanS(S);save();draw()}
-function shFavWahl(k){openSheet('Favorit für '+WDL[k],`<div class="box">${S.favs.map((f,i)=>`<button class="li" data-i="${i}"><span class="t"><b>${esc(f.n)}</b><small>${esc(kurz({...f,s:''}))}</small></span>${ic('r')}</button>`).join('')}</div>`,el=>$$('[data-i]',el).forEach(b=>b.onclick=()=>{const f=S.favs[+b.dataset.i];S.own[k]={...f,own:true,vu:vuAus(f),po:f.rez&&f.rez.zutaten?(f.rez.po>2?4:2):f.po};delete S.own[k].rez;S.pick[k]=5;save();draw();shTag(k)}))}
+function shFavWahl(k){openSheet('Favorit für '+WDL[k],`<div class="box">${S.favs.map((f,i)=>`<button class="li" data-i="${i}"><span class="t"><b>${esc(f.n)}</b><small>${esc(kurz({...f,s:''}))}</small></span>${ic('r')}</button>`).join('')}</div>`,el=>$$('[data-i]',el).forEach(b=>b.onclick=()=>{const f=S.favs[+b.dataset.i];S.own[k]={...f,own:true,s:frist(K[/Pilz|Champignon|Spinat/i.test(f.n)?3:6],f),vu:vuAus(f),po:f.rez&&f.rez.zutaten?(f.rez.po>2?4:2):f.po};delete S.own[k].rez;S.pick[k]=5;save();draw();shTag(k)}))}
 function shFM(){const html=()=>`${H?`<p class="sub" style="margin-top:0">${esc(H.fruehText)}</p>`:'<p class="hint">Die Auswahl kommt aus deinem privaten Repository. Verbinde es unter Optionen.</p>'}
  <label class="f" style="margin-top:6px">Mittag Mo–Fr</label>${chips(MITTAG,S.mittag,'data-m')}
  <label class="f">Obst fürs Frühstück</label>${chips(OBST,S.obst,'data-o')}
@@ -252,7 +252,7 @@ function dRez(){const r=S.res;let h='<div class="in">'+(job&&job.art==='liste'?k
  else{const ak=r.key===listKey();if(!ak)h+=warn('Seit dieser Liste hat sich die Woche geändert. Tipp auf den Einkaufswagen, um sie neu zu erstellen.');
   if(r.kosten.gesamt)h+=`<h3 class="g"${ak?' style="margin-top:4px"':''}>Kosten, grob geschätzt</h3><div class="box">${['Aldi','Kaufland'].filter(x=>r.kosten[x]).map(x=>`<div class="kv"><span>${x}</span><b class="num">${esc(r.kosten[x])}</b></div>`).join('')}<div class="kv sum"><span>Gesamt</span><b class="num">${esc(r.kosten.gesamt)}</b></div></div>${r.kosten.hinweis?`<p class="hint" style="margin:8px 4px 0">${esc(r.kosten.hinweis)}</p>`:''}`;
   h+='<h3 class="g">Rezepte</h3>'+r.rezepte.map((x,i)=>`<details data-r="${i}"><summary><span style="flex:1">${esc(x.tag)} · ${esc(x.name)}</span><small>${x.min?x.min+' Min':''}</small></summary><div>
-   <p class="hint" style="color:var(--ink)">${x.portionen} Portionen${x.p?' · '+x.p+' g Protein':''}${x.bis&&K.indexOf(x.bis)>K.indexOf(x.tag)?' · spätestens '+esc(dlabel(Math.max(K.indexOf(x.bis),0))):''}</p><p class="hint" style="margin-top:8px">${esc(x.zutaten)}</p><ol class="st" style="margin-top:10px">${x.schritte.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
+   <p class="hint" style="color:var(--ink)">${x.portionen} Portionen${x.p?' · '+x.p+' g Protein':''}${x.bis&&x.bis!==x.tag?(K.indexOf(x.bis)>K.indexOf(x.tag)?' · spätestens ':' · Zutaten frisch nur bis ')+esc(dlabel(Math.max(K.indexOf(x.bis),0))):''}</p><p class="hint" style="margin-top:8px">${esc(x.zutaten)}</p><ol class="st" style="margin-top:10px">${x.schritte.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>
    <div class="btns"><button class="ib" data-fr="${i}">${ic('s')}<span>${isFav(x.name)?'Favorit ✓':'Favorit'}</span></button>${ext(ck(x.name),ic('e')+'<span>Chefkoch</span>')}</div></div></details>`).join('');
   if(r.haltbarkeit.length)h+=`<details><summary>Haltbarkeit</summary><div><ul class="bul">${r.haltbarkeit.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div></details>`;
   h+=`<button class="ib w" id="rPdf" style="margin-top:16px">${ic('d')}<span>Liste und Rezepte als PDF</span></button>`}
@@ -284,7 +284,7 @@ function dOpt(){const p=Object.values(S.prefs.p),st=Sync.stand();
  $('#o8').onclick=()=>openSheet('Sicherung einfügen',`<label class="f" for="bI" style="margin-top:0">Kopierten Text hier einfügen</label><textarea id="bI" style="min-height:140px"></textarea><p class="hint" style="margin-top:8px">Ersetzt alles auf diesem Gerät.</p><button class="ib w hold" id="bO" style="margin-top:12px"><span>Halten: Übernehmen</span></button>`,()=>{hold($('#bO'),()=>{let j;try{j=JSON.parse($('#bI').value)}catch(e){}if(!j||typeof j!=='object'||!j.start){toast('Das ist keine Sicherung dieser App');return}closeSheet();undo('Sicherung geladen',()=>{S=cleanS(j)})})});
  hold($('#o9'),neueWoche)}
 function neueWoche(){undo('Neue Woche gestartet',()=>{S=cleanS({wid:Date.now(),prefs:S.prefs,favs:S.favs,mittag:S.mittag,obst:S.obst,belag:S.belag})});go('Vorrat')}
-const vorbei=()=>iso(datum(6))<iso(new Date())&&(Object.keys(S.pick).length||S.res);
+const vorbei=()=>iso(datum(6))<iso(new Date());
 const altBox=()=>vorbei()?warn('Diese Woche ist vorbei. Vorlieben und Favoriten bleiben. <button class="ib" data-nw>Neue Woche starten</button>'):'';
 function shStart(){const n=new Date();let h='<div class="chips">';for(let i=0;i<8;i++){const d=new Date(n);d.setDate(n.getDate()+i);const v=iso(d);h+=`<button class="chip" data-v="${v}" aria-pressed="${S.start===v}">${i===0?'Heute':i===1?'Morgen':WD[d.getDay()]} ${d.getDate()}.${d.getMonth()+1}.</button>`}
  openSheet('Woche beginnt am',h+`</div><label class="f" for="sD">Anderes Datum</label><input type="date" id="sD" value="${esc(S.start)}"><p class="hint" style="margin-top:10px">Am ersten Tag ist der Großeinkauf. Die Abende bleiben den Wochentagen zugeordnet.</p>`,el=>{
@@ -312,9 +312,10 @@ function shSync(){const c=Sync.cfg();openSheet('Verbindung zu GitHub',`<p><span 
  <details><summary>2. ChatGPT-Schlüssel für die Vorschläge</summary><div><p class="hint">Kommt nur ins Daten-Repository, nie in diese App.</p><ul class="bul" style="margin-top:8px"><li>Bei OpenAI Guthaben aufladen (mindestens 5 $) und Auto recharge ausgeschaltet lassen</li><li>Dort einen API key anlegen und kopieren</li><li>Auf GitHub als Secret mit dem Namen <b class="sel">OPENAI_API_KEY</b> einfügen</li></ul><div class="btns">${ext('https://platform.openai.com/api-keys','OpenAI öffnen')}${ext('https://github.com/BenediktCohaupt/wocheneinkauf-daten/settings/secrets/actions/new','Secret anlegen')}</div></div></details>`,()=>{
  $('#ghGo').onclick=()=>{const e=Sync.verbinde($('#ghUser').value.trim(),$('#ghRepo').value.trim(),$('#ghTok').value.trim());$('#ghErr').textContent=e||'';if(!e){closeSheet();draw()}};
  if($('#ghNow'))$('#ghNow').onclick=()=>Sync.hole();
- if($('#ghOff'))$('#ghOff').onclick=()=>{Sync.trenne();closeSheet();draw();toast('Getrennt. Ohne Verbindung gibt es keine Vorschläge.')}})}
+ if($('#ghOff'))$('#ghOff').onclick=()=>{jobWeg();Sync.trenne();closeSheet();draw();toast('Getrennt. Ohne Verbindung gibt es keine Vorschläge.')}})}
 
 /* ---------- KI-Aufträge ---------- */
+const jobWeg=()=>{job=null;LS.set('job',null);warten();$('#tbList').style.removeProperty('--p')};
 let job=LS.get('job',null);if(!job||!/^[a-z0-9]{6,32}$/.test(job.id||'')||Date.now()-job.t0>864e5||!['woche','tag','idee','liste'].includes(job.art))job=null; /* Antworten liegen einen Tag bereit */
 const fortschritt=()=>{if(!job)return 0;const t=(Date.now()-job.t0)/1000;return Math.min(.97,1-Math.exp(-t/job.exp*1.6))};
 const lange=()=>!!job&&Date.now()-job.t0>Math.max(18e4,job.exp*3000);
@@ -344,7 +345,7 @@ const VOR=/^(basmati|jasmin|langkorn|rundkorn|parboiled|vollkorn|hartweizen|weiz
 const ZUSATZ=new RegExp('^('+['rot','gelb','grun','bunt','weiss','frisch','bio','tk','tiefgekuhlt','gross','klein','mittel','mittelgross','mild','zart','kernig','fein','fest','festkochend','vorwiegend','mehligkochend','natur','ungesusst','reif','jung','los','laktosefrei','pflanzlich','klassisch','zum','brat','kocht','fur','im','netz','aus','der','ein','ca','etwa','stuck','g','kg','ml','l','el','tl','bund','kopf','packung','beutel','und','oder','alternativ','extra','nativ','mager','geschalt','entkernt','freiland','bodenhaltung'].map(stamm).join('|')+')$');
 const worte=x=>nrm(x).split(/[^a-zäöü]+/).filter(Boolean).map(stamm);
 const ALIAS=[['klopapier','toilettenpapier'],['mülltüten','müllbeutel'],['spültabs','spülmaschinentabs','geschirrspültabs','geschirrspülertabs'],['walnusskerne','walnüsse'],['zahnpasta','zahncreme'],['sojamilch','sojadrink'],['küchenrolle','küchentücher'],['karotten','möhren'],['kotbeutel','hundekotbeutel'],['sojajoghurt','sojajoghurtalternative'],['frühlingszwiebeln','lauchzwiebeln']].map(a=>a.map(stamm));
-const wGleich=(x,w)=>x===w||x===w+'s'||x+'s'===w||ALIAS.some(a=>a.includes(x)&&a.includes(w))||(x.length>w.length&&w.length>1&&((x.endsWith(w)&&VOR.test(x.slice(0,-w.length)))||(x.startsWith(w)&&NACH.test(x.slice(w.length)))));
+const wGleich=(x,w)=>x===w||x===w+'s'||x+'s'===w||ALIAS.some(a=>a.includes(x)&&a.includes(w))||(x.length>w.length&&w.length>1&&((x.endsWith(w)&&!(w==='lach'&&/^rauch/.test(x))&&VOR.test(x.slice(0,-w.length)))||(x.startsWith(w)&&NACH.test(x.slice(w.length)))));
 function deckt(name,soll){if(/^zwiebeln?$/i.test(String(soll).trim())&&/rote|frühling/i.test(name))return false;const n=worte(name);let q=worte(soll).filter(w=>!ZUSATZ.test(w));if(!q.length)q=worte(soll);
  return q.length>0&&q.every(w=>n.some(x=>wGleich(x,w)))&&n.every(x=>ZUSATZ.test(x)||q.some(w=>wGleich(x,w)))}
 const extras=()=>S.extra.split(/[,;\n]+/).map(x=>x.trim()).filter(x=>x&&!/^(nichts|-)$/i.test(x)).slice(0,30);
@@ -361,8 +362,10 @@ function pruefVorrat(a,rez){const P=plan();for(const v of P.it){const w=K.flatMa
   else{const tage=new Set(w.map(x=>x.k)),sonst=(rez||[]).some(r=>!tage.has(ob(r).tag)&&klauseln(ob(r).zutaten).some(z=>deckt(lesV(z).n,v.n)));
    if(!sonst)a=a.filter(x=>!deckt(kern(x.name),v.n)||/Früh|Mittag|Woche|Sa.?So/.test(x.fuer)||S.fehlt.some(f=>deckt(kern(x.name),f))||extras().some(e=>deckt(kern(x.name),e)))}}
  return a}
+const SYN={Pilze:['champignon','pfifferling','steinpilz','shiitake','austernpilz'],Karotten:['möhre'],Nudeln:['pasta','spaghetti','penne','fusilli','tagliatelle','linguine','rigatoni','makkaroni','lasagne','ramen','udon'],Garnelen:['shrimp','scampi'],'Hähnchen':['huhn','hühn','chicken'],Pute:['truthahn'],'Weißfisch':['kabeljau','seelachs','pangasius','zander','dorsch']};
 /* Abneigungen gelten sicher: Gerichte mit solchen Zutaten fallen heraus, außer es bliebe nichts übrig */
 function ohneAbneigung(l){const w=Object.keys(S.prefs.p).filter(k=>S.prefs.p[k]<0).flatMap(k=>k==='Linsen- oder Kichererbsennudeln'?['linsennudel','kichererbsennudel']:k==='Brot und Wraps'?['brot','wrap']:k.split('/')).map(x=>x.toLowerCase().replace(/(en|n)$/,''));
+ for(const k in SYN)if(S.prefs.p[k]<0)w.push(...SYN[k]);
  const r=l.filter(d=>{const t=(d.n+' '+d.gz.join(' ')).toLowerCase();return!w.some(x=>new RegExp('(^|[^a-zäöüß])'+x.replace(/[^a-zäöüß ]/g,'.')).test(t))});return r.length?r:l}
 /* Festes Frühstück: Joghurt, Obst, Brötchen und Belag stehen immer auf der Liste, wenn sie nicht da sind */
 function pruefFest(a){const da=x=>vItems().some(v=>deckt(v.n,x))||daheim().some(v=>deckt(v,x)),fr='Frühstück Mo–Fr',soll=(name,test,bereich,menge,fuer)=>{if(!da(name)&&!a.some(test))a.push({laden:'Aldi',bereich,name,menge,fuer})};
@@ -387,7 +390,7 @@ function vorListe(){const gz=gzAll();if(!gz.length||!Sync.an()){closeSheet();kiL
  openSheet('Kurz prüfen: Fehlt davon etwas?',`<p class="hint" style="margin-bottom:12px">Das brauchen eure Gerichte aus dem Schrank. Tippe an, was fehlt.</p>${chips(gz,S.fehlt,'data-gz','fe')}<button class="ib acc w" id="gzO" style="margin-top:16px">Liste erstellen</button>`,el=>{
   $$('[data-gz]',el).forEach(b=>b.onclick=()=>{toggle(S.fehlt,b.dataset.gz);b.setAttribute('aria-pressed',S.fehlt.includes(b.dataset.gz));save()});$('#gzO',el).onclick=()=>{closeSheet();kiListe()}})}
 async function kiStart(art,label,calls,exp,meta={}){if(job||sendet){toast('Warte kurz, die KI arbeitet noch');return false}if(!Sync.an()){shSync();return false}
- sendet=true;try{const id=await Sync.KI.auftrag(calls);job={id,art,label,exp,t0:Date.now(),wid:S.wid,po:Object.fromEntries(K.map(k=>[k,doubled(k)?4:2])),...meta};LS.set('job',job);draw();if(sheet&&sheet.kiRedraw)sheet.kiRedraw();warten();return true}
+ sendet=true;toast('Auftrag wird gesendet …');try{const id=await Sync.KI.auftrag(calls);job={id,art,label,exp,t0:Date.now(),wid:S.wid,po:Object.fromEntries(K.map(k=>[k,doubled(k)?4:2])),...meta};LS.set('job',job);draw();if(sheet&&sheet.kiRedraw)sheet.kiRedraw();warten();return true}
  catch(e){toast(e.message||'Der Auftrag kam nicht an');return false}finally{sendet=false}}
 let wt=0,pt=0;
 function warten(){clearTimeout(wt);clearInterval(pt);if(!job)return;
@@ -443,14 +446,16 @@ function hauptknopf(){if(job){toast(job.label+' …');return}
  if(!r){vorListe();return}
  openSheet('Woche hat sich geändert',`<p class="hint">Seit der letzten Liste wurde etwas an Gerichten, Vorrat oder Grundvorrat geändert.</p><button class="ib acc w" id="lN" style="margin-top:14px">Liste neu erstellen</button><button class="ib w" id="lA" style="margin-top:8px">Alte Liste nehmen</button>`,el=>{$('#lN',el).onclick=vorListe;$('#lA',el).onclick=()=>shListe()})}
 function remLines(){const c=v=>String(v||'').replace(/[|\n\r]+/g,' ').trim();return S.res.listen.flatMap(l=>l.kat.flatMap(k=>k.items.map(x=>c(x[0])+(x[1]?' – '+c(x[1]):'')+'|'+[c(l.laden),c(k.name),x[2]?'für '+c(x[2]):''].filter(Boolean).join(' · '))))}
+const APPLE=/iPhone|iPad|Macintosh/.test(navigator.userAgent); /* am Windows-PC gibt es keine Kurzbefehle */
 function shListe(){const r=S.res;if(!r)return;const n=nItems();
  openSheet('In Erinnerungen übernehmen',`<div class="box">${r.listen.map(l=>`<div class="kv"><span>${esc(l.laden)}</span><b>${l.kat.reduce((b,c)=>b+c.items.length,0)} Artikel</b></div>`).join('')}${r.kosten.gesamt?`<div class="kv"><span>Kosten etwa</span><b>${esc(r.kosten.gesamt)}</b></div>`:''}</div>
   <details style="margin-top:10px"><summary>Artikel ansehen<small>${n}</small></summary><div>${r.listen.map(l=>l.kat.map(c=>`<p class="sub">${esc(l.laden)} · ${esc(c.name)}</p><div class="box">${c.items.map(x=>`<div class="vrow"><b style="font-weight:500">${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('')}</div>`).join('')).join('')}</div></details>
   ${!r.sent&&r.vor?warn(`Am ${new Date(r.vor).toLocaleDateString('de-DE',{day:'numeric',month:'numeric'})} hast du schon eine Liste dieser Woche übernommen. Lösche die alten Einträge in Erinnerungen, sonst steht alles doppelt da.`).replace('class="warn','style="margin-top:12px" class="warn'):''}${r.sent?`<p class="hint" style="margin-top:12px">Schon übernommen am ${new Date(r.sent).toLocaleString('de-DE',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})}. Ein zweites Mal legt alles doppelt an.</p>`:'<p class="hint" style="margin-top:12px">Kommt in „Gemeinsam Einkaufen“: Titel mit Menge, in der Notiz Laden, Bereich und wofür. Bestehende Erinnerungen bleiben.</p>'}
-  <button class="ib acc w" id="lGo" style="margin-top:12px">${ic('l')}<span>Kopieren und Kurzbefehl starten</span></button>
+  <button class="ib acc w" id="lGo" style="margin-top:12px">${ic('l')}<span>${APPLE?'Kopieren und Kurzbefehl starten':'Liste kopieren'}</span></button>
   <div class="btns"><button class="ib" id="lNeu">${ic('n')}<span>Neu erstellen</span></button><button class="ib" id="lHilfe">Kurzbefehl?</button></div>`,el=>{
   $('#lGo',el).onclick=async()=>{const t=remLines().join('\n');let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(e){}
    if(!ok){openSheet('Liste kopieren',`<p class="hint">Text markieren, kopieren und danach den Kurzbefehl „${SCN}“ starten.</p><textarea class="sel" id="lT" readonly style="min-height:200px;margin-top:8px">${esc(t)}</textarea>`,()=>$('#lT').select());return}
+   if(!APPLE){toast('Liste kopiert. In die Erinnerungen übernimmst du sie am iPhone.');return}
    S.res.sent=Date.now();save();closeSheet();draw();location.href=SCURL};
   $('#lNeu',el).onclick=vorListe;$('#lHilfe',el).onclick=shKurz})}
 
@@ -465,8 +470,8 @@ async function pdf(){const b=$('#rPdf');b.disabled=true;try{const J=await ladePd
   for(const l of r.listen){txt(l.laden,14,'bold');for(const c of l.kat){y+=1;txt(c.name,10.5,'bold',M,W-2*M,[40,110,70]);for(const x of c.items){neu(6);d.setDrawColor(150);d.rect(M,y+.6,3.2,3.2);txt(x[0]+(x[1]?' – '+x[1]:'')+(x[2]?'   ('+x[2]+')':''),10,'normal',M+6,W-2*M-6)}}y+=3}
   if(r.rezepte.length){d.addPage();y=M;txt('Rezepte',16,'bold');for(const x of r.rezepte){y+=2;txt(x.tag+' · '+x.name,12,'bold');txt([x.portionen+' Portionen',x.min?x.min+' Min':'',x.p?x.p+' g Protein':''].filter(Boolean).join(' · '),9.5,'normal',M,W-2*M,[100,100,100]);txt(x.zutaten,10);x.schritte.forEach((s,i)=>txt((i+1)+'. '+s,10))}}
   const name='Wocheneinkauf-'+S.start+'.pdf',blob=d.output('blob'),f=new File([blob],name,{type:'application/pdf'});
-  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:name})}catch(e){}}
-  else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('PDF gespeichert')}}
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:name});return}catch(e){if(e.name==='AbortError')return}} /* abgelehnt: stattdessen speichern */
+  {const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('PDF gespeichert')}}
  catch(e){toast(e.message||'PDF ging nicht')}finally{b.disabled=false}}
 
 /* ---------- Start ---------- */

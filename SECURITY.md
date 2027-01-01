@@ -3,8 +3,8 @@
 ## Dienste
 | Dienst | Wofür | Grenze in der App |
 |---|---|---|
-| api.github.com | Abgleich (`state.json`) und KI-Aufträge im privaten Repository `wocheneinkauf-daten` | 5 Anfragen je Sekunde, bei 429/503 höchstens 3 Wiederholungen, 45 s Zeitlimit |
-| api.openai.com | Gerichtsvorschläge und Liste, nur aus der Action im Daten-Repository | höchstens 6 Anfragen je Auftrag, 4 gleichzeitig, Prompt höchstens 16 000 Zeichen, Antwort höchstens 12 000 Token, ein festes Modell, höchstens 60 Aufträge in 24 Stunden |
+| api.github.com | Abgleich (`state.json`) und KI-Aufträge im privaten Repository `wocheneinkauf-daten` | 5 Anfragen je Sekunde, bei 429/503 höchstens 3 Wiederholungen, 45 s Zeitlimit (auch für den Inhalt) |
+| api.openai.com | Gerichtsvorschläge und Liste, nur aus der Action im Daten-Repository | höchstens 6 Anfragen je Auftrag, 4 gleichzeitig, Prompt höchstens 16 000 Zeichen, Antwort höchstens 12 000 Token, ein festes Modell, höchstens 60 Aufträge in 24 Stunden, Schluss nach 400 s, Aufträge älter als 1 Tag werden ungefragt gelöscht |
 
 Die App selbst spricht nur mit `api.github.com` (CSP `connect-src`). Kein CDN, keine fremden Skripte, keine Schriften.
 

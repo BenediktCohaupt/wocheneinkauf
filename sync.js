@@ -5,7 +5,7 @@
 'use strict';
 const RL={'api.github.com':{max:5,per:1000}};
 const Sync=(()=>{
- const BR='sync',TAGE=['ab','sets','seen','pick','own','ideas'];
+ const BR='sync',TAGE=['ab','sets','seen','pick','own','ideas'],DAUER=/^(favs|vorliebe|prefs)\/|^(mittag|obst|belag)$/;
  const okUser=u=>/^[a-z0-9](?:[a-z0-9-]{0,38})$/i.test(u||''),okRepo=r=>/^[\w.-]{1,100}$/.test(r||''),okTok=t=>/^(github_pat_|ghp_)[A-Za-z0-9_]{20,250}$/.test(t||'');
  let C={},basis=null,sha=null,zust={cls:'',txt:'Nicht verbunden: speichert nur auf diesem Gerät'},timer=0,spaet=false,kette=Promise.resolve();
  const an=()=>okUser(C.user)&&okRepo(C.repo)&&okTok(C.tok);
@@ -26,23 +26,28 @@ const Sync=(()=>{
  const leer=()=>flach(cleanS({}));
  const offen=()=>{const a=flach(S);return Object.keys({...a,...basis}).filter(k=>a[k]!==basis[k])};
  function misch(remote){const R=cleanS(remote),alt=S,r=flach(R),a=flach(S),n={...r};for(const k of offen())a[k]===undefined?delete n[k]:n[k]=a[k];
+  /* Hat nur eine Seite eine neue Woche begonnen, gilt deren Woche ganz. Sonst rutschen Reste der alten Woche hinein.
+     Vorlieben, Favoriten und das feste Frühstück werden weiter je Eintrag zusammengeführt. */
+  const l=leer(),lok=a.wid!==basis.wid,fern=r.wid!==basis.wid;
+  if(lok!==fern&&Object.keys({...basis,...l}).some(k=>k!=='start'&&basis[k]!==l[k])){const q=lok?a:r;for(const k of Object.keys({...a,...r}))if(!DAUER.test(k))q[k]===undefined?delete n[k]:n[k]=q[k]}
   const neu=cleanS(tief(n));
   /* Ein Gerät wählt, das andere holt neue Vorschläge: die Wahl bleibt als eigene Karte */
   for(const k of WD){const w=n['pick/'+k]&&JSON.parse(n['pick/'+k]);if(typeof w!=='string'||neu.pick[k]!==undefined)continue;const d=[...(alt.sets[k]||[]),...(R.sets[k]||[])].find(x=>x.n===w);if(d&&alt.wid===R.wid){neu.own[k]={...d,own:true};neu.pick[k]=5}}
   const b=flach(neu),gleich=Object.keys({...a,...b}).every(k=>a[k]===b[k]);setzBasis(r);if(gleich)return;S=neu;setK();LS.set('state',S);
   /* offene Eingaben nicht unter den Fingern neu zeichnen */
-  const e=document.activeElement;if(!sheet&&!(e&&/INPUT|TEXTAREA/.test(e.tagName)))draw();else{head();spaet=true}}
+  const e=document.activeElement;if(!sheet&&!(e&&/INPUT|TEXTAREA/.test(e.tagName)))draw();else{head();spaet=true;if(sheet&&sheet.kiRedraw&&!(e&&/INPUT|TEXTAREA/.test(e.tagName)))sheet.kiRedraw()}}
  const setzBasis=b=>{basis=b;LS.set('basis',b)};
 
  /* Anfragen: höchstens 5 je Sekunde, bei Überlast höchstens 3 Wiederholungen */
  const q=[];
  async function warte(){const r=RL['api.github.com'];for(;;){const n=Date.now();while(q.length&&n-q[0]>=r.per)q.shift();if(q.length<r.max){q.push(n);return}await new Promise(z=>setTimeout(z,r.per-(n-q[0])+5))}}
- const text=s=>s===401?'Schlüssel ungültig oder abgelaufen':s===403?'Keine Berechtigung (Contents: Read and write?)':s===404?'Repository nicht gefunden oder nicht freigegeben':'GitHub-Fehler '+s;
+ const text=s=>s===401?'Schlüssel ungültig oder abgelaufen':s===403?'Keine Berechtigung (Contents: Read and write?)':s===404?'Repository nicht gefunden oder nicht freigegeben':s===429?'GitHub bremst gerade, später geht es weiter':'GitHub-Fehler '+s;
  const fehler=s=>Object.assign(new Error(text(s)),{status:s});
- async function gh(p,o={}){for(let a=0;;a++){await warte();const ab=new AbortController(),t=setTimeout(()=>ab.abort(),45000);let r;
-   try{r=await fetch(`https://api.github.com/repos/${C.user}/${C.repo}${p}`,{cache:'no-store',signal:ab.signal,...o,headers:{Authorization:'Bearer '+C.tok,Accept:'application/vnd.github+json'}})}catch(e){throw new Error('keine Verbindung zu GitHub')}finally{clearTimeout(t)}
+ async function gh(p,o={}){for(let a=0;;a++){await warte();const ab=new AbortController(),t=setTimeout(()=>ab.abort(),45000);let r,j=null;
+   /* Das Zeitlimit gilt auch für den Inhalt, sonst hängt der Abgleich bei schlechtem Netz für immer */
+   try{r=await fetch(`https://api.github.com/repos/${C.user}/${C.repo}${p}`,{cache:'no-store',signal:ab.signal,...o,headers:{Authorization:'Bearer '+C.tok,Accept:'application/vnd.github+json'}});try{j=await r.json()}catch(e){if(ab.signal.aborted)throw e}}catch(e){throw new Error('keine Verbindung zu GitHub')}finally{clearTimeout(t)}
    if((r.status===429||r.status===503)&&a<3){const w=(+r.headers.get('retry-after')||0)*1000||800*2**a;if(w<=20000){await new Promise(z=>setTimeout(z,w));continue}}
-   let j=null;try{j=await r.json()}catch(e){}return{ok:r.ok,status:r.status,j}}}
+   return{ok:r.ok,status:r.status===403&&r.headers.get('x-ratelimit-remaining')==='0'?429:r.status,j}}}
  const b64e=s=>{let o='';for(const b of new TextEncoder().encode(s))o+=String.fromCharCode(b);return btoa(o)},b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
  async function lies(){const r=await gh(`/contents/state.json?ref=${BR}`);if(r.status===404)return null;if(!r.ok)throw fehler(r.status);sha=r.j.sha;let d;try{d=JSON.parse(b64d(r.j.content))}catch(e){}
   if(!d||d.v!==1)throw new Error('state.json im Daten-Repository ist beschädigt');return d}

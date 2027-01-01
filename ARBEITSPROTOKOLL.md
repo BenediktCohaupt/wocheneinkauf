@@ -25,6 +25,13 @@ App gebaut, KI von GitHub Models (eingestellt) auf OpenAI über eine Action umge
 
 - Angaben zum Haushalt aus dem öffentlichen Code in das private Daten-Repository verschoben.
 
+## 01.01.2027: Prüfung beider Repositorys
+- Abgleich hing bei schlechtem Netz fest; alte und neue Woche vermischten sich zwischen zwei Geräten; ein offenes Tagesblatt zeigte nach dem Abgleich alte Gerichte. Behoben.
+- Nach Ablauf der Frist stand kein Hinweis mehr am Gericht. Jetzt: einfrieren, TK-Ware oder „frisch nur bis“.
+- Mengen wie „2 x 400 g“, „1 1/2“, „1.000 g“ werden richtig gelesen. Abneigungen erkennen auch Champignons, Möhren, Spaghetti usw.
+- PDF wird gespeichert, wenn Teilen abgelehnt wird. Trennen beendet den laufenden Auftrag. Vergangene leere Wochen werden gemeldet.
+- KI-Ablauf: antwortet immer vor dem Abbruch, verliert keine Antwort mehr, bezahlt keine alten Aufträge.
+
 ## Eigene Entscheidungen
 - Tageslimit 60 Aufträge. Rechtsstufe A (privat).
 - Tagesansicht bleibt ein Blatt von unten statt einer wachsenden Karte: Sie ist eine Auswahl, keine Bildansicht.
