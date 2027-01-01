@@ -19,7 +19,8 @@ Die App selbst spricht nur mit `api.github.com` (CSP `connect-src`). Kein CDN, k
 - Wer den GitHub-Zugangsschlüssel stiehlt, könnte aber Aufträge starten und Guthaben verbrauchen. Deshalb Prepaid ohne automatisches Aufladen und das Tageslimit in der Action.
 
 ## Persönliches
-- Dieses Repository ist öffentlich. Angaben zum Haushalt (Essensregeln, Gewohnheiten, Geräte) gehören nur in `haushalt.json` im privaten Daten-Repository.
+- Dieses Repository ist öffentlich. Angaben zum Haushalt (Essensregeln, Gewohnheiten, Geräte) gehören nur in `state.json` und `haushalt.json` im privaten Daten-Repository. Unverträglichkeiten sind Gesundheitsangaben: An die KI gehen sie ohne Namen („Person A/B“).
+- Gerichte, die gegen die Essensregeln verstoßen, sortiert die App anhand von Wörtern aus. Das ersetzt bei Allergien nicht den Blick auf die Zutatenliste.
 
 ## Prüfungen
 - Alles von außen (Speicher, Sync, Sicherung, KI-Antwort) läuft durch `cleanS()`/`cleanDish()`/`cleanRes()`/`cleanH()`: bekannte Felder, Längen und Zahlen begrenzt.

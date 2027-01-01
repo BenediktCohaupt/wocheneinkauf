@@ -32,6 +32,11 @@ App gebaut, KI von GitHub Models (eingestellt) auf OpenAI über eine Action umge
 - PDF wird gespeichert, wenn Teilen abgelehnt wird. Trennen beendet den laufenden Auftrag. Vergangene leere Wochen werden gemeldet.
 - KI-Ablauf: antwortet immer vor dem Abbruch, verliert keine Antwort mehr, bezahlt keine alten Aufträge.
 
+## 01.01.2027: Essensregeln je Person
+- Abfrage am Anfang in fünf Schritten, zweites Gerät übernimmt sie über den Abgleich. Frühstück, Mittag und Belag je Person, Abendessen gemeinsam.
+- Mittag wird auf die Tage verteilt; Mittagsreste erhöhen die Portionen am Vorabend. Die Liste nennt, für wen etwas ist.
+- Verstöße gegen Essensregeln filtert die App selbst, ohne Ausnahme. Die Anmerkung zur Woche entfällt (ersetzt durch „Genauer zum Frühstück“ und „Sonst noch kaufen“).
+
 ## Eigene Entscheidungen
 - Tageslimit 60 Aufträge. Rechtsstufe A (privat).
 - Tagesansicht bleibt ein Blatt von unten statt einer wachsenden Karte: Sie ist eine Auswahl, keine Bildansicht.

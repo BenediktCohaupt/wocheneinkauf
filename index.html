@@ -154,6 +154,11 @@ p.sub{font-size:12.5px;color:var(--mute);margin:12px 0 6px}
 .li .t small.vo{color:var(--acclt)}.li .t small.au{color:var(--gold)}
 .kib .kix{margin-top:12px}
 .warn+*{margin-top:10px}
+/* ---------- Abfrage: Schritte, eigene Einträge, Knöpfe unten ---------- */
+.schr{display:flex;gap:4px;margin-bottom:16px}.schr i{flex:1;height:4px;border-radius:2px;background:var(--s3)}.schr i.on{background:var(--acc)}
+.eig{display:flex;gap:8px;margin-top:8px}
+.seg.tage{gap:4px}.seg.tage button{flex:1 1 0}.seg.tage button[aria-pressed=true]{background:var(--tint);color:var(--acclt)}
+.wnav{position:sticky;bottom:-16px;z-index:2;display:flex;gap:8px;margin:16px -16px -16px;padding:12px 16px 16px;background:var(--s1)}.wnav .acc{flex:1}
 /* ---------- KI-Fortschritt ---------- */
 .kib{background:var(--s1);border-radius:var(--r3);padding:14px 16px;margin-bottom:10px}
 .kib .bl{display:flex;justify-content:space-between;gap:10px;font-weight:600}.kib .bl b{font-variant-numeric:tabular-nums}

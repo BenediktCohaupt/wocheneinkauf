@@ -5,7 +5,7 @@
 'use strict';
 const RL={'api.github.com':{max:5,per:1000}};
 const Sync=(()=>{
- const BR='sync',TAGE=['ab','sets','seen','pick','own','ideas'],DAUER=/^(favs|vorliebe|prefs)\/|^(mittag|obst|belag)$/;
+ const BR='sync',TAGE=['ab','sets','seen','pick','own','ideas'],DAUER=/^(favs|vorliebe|prefs)\/|^koch$|^pers\//;
  const okUser=u=>/^[a-z0-9](?:[a-z0-9-]{0,38})$/i.test(u||''),okRepo=r=>/^[\w.-]{1,100}$/.test(r||''),okTok=t=>/^(github_pat_|ghp_)[A-Za-z0-9_]{20,250}$/.test(t||'');
  let C={},basis=null,sha=null,zust={cls:'',txt:'Nicht verbunden: speichert nur auf diesem Gerät'},timer=0,spaet=false,kette=Promise.resolve();
  const an=()=>okUser(C.user)&&okRepo(C.repo)&&okTok(C.tok);
@@ -17,15 +17,18 @@ const Sync=(()=>{
  function flach(s){const f={},j=x=>JSON.stringify(ord(x));for(const[k,v]of Object.entries(s)){
    if(k==='pick')for(const d in v)f['pick/'+d]=j(v[d]===5?5:((s.sets[d]||[])[v[d]]||{}).n);
    else if(TAGE.includes(k))for(const d in v)f[k+'/'+d]=j(v[d]);
+   else if(k==='pers')v.forEach((x,i)=>f['pers/'+i]=j(x));
    else if(k==='favs')for(const x of v)f['favs/'+x.n]=j(x);
    else if(k==='fehlt')for(const x of v)f['fehlt/'+x]='1';
    else if(k==='prefs'){for(const x in v.p)f['vorliebe/'+x]=j(v.p[x]);f['prefs/notes']=j(v.notes);f['prefs/done']=j(v.done)}
    else f[k]=j(v)}return f}
- function tief(f){const s={favs:[],fehlt:[],prefs:{p:{}}};for(const m of TAGE)s[m]={};for(const[p,v]of Object.entries(f)){const i=p.indexOf('/');try{const w=JSON.parse(v);if(i<0){s[p]=w;continue}const m=p.slice(0,i),r=p.slice(i+1);
-   if(TAGE.includes(m)){if(WD.includes(r))s[m][r]=w}else if(m==='favs')s.favs.push(w);else if(m==='fehlt')s.fehlt.push(r);else if(m==='vorliebe')s.prefs.p[r]=w;else if(m==='prefs'&&/^(notes|done)$/.test(r))s.prefs[r]=w}catch(e){}}return s}
+ function tief(f){const s={favs:[],fehlt:[],pers:[],prefs:{p:{}}};for(const m of TAGE)s[m]={};for(const[p,v]of Object.entries(f)){const i=p.indexOf('/');try{const w=JSON.parse(v);if(i<0){s[p]=w;continue}const m=p.slice(0,i),r=p.slice(i+1);
+   if(TAGE.includes(m)){if(WD.includes(r))s[m][r]=w}else if(m==='pers'){if(r==='0'||r==='1')s.pers[+r]=w}else if(m==='favs')s.favs.push(w);else if(m==='fehlt')s.fehlt.push(r);else if(m==='vorliebe')s.prefs.p[r]=w;else if(m==='prefs'&&/^(notes|done)$/.test(r))s.prefs[r]=w}catch(e){}}return s}
  const leer=()=>flach(cleanS({}));
  const offen=()=>{const a=flach(S);return Object.keys({...a,...basis}).filter(k=>a[k]!==basis[k])};
  function misch(remote){const R=cleanS(remote),alt=S,r=flach(R),a=flach(S),n={...r};for(const k of offen())a[k]===undefined?delete n[k]:n[k]=a[k];
+  /* Ein Gerät mit alter App-Version kennt die Essensregeln nicht und lässt sie weg: dann gelten die hiesigen */
+  if(!ob(remote).pers&&S.koch.done)for(const k in a)if(/^koch$|^pers\//.test(k))n[k]=a[k];
   /* Hat nur eine Seite eine neue Woche begonnen, gilt deren Woche ganz. Sonst rutschen Reste der alten Woche hinein.
      Vorlieben, Favoriten und das feste Frühstück werden weiter je Eintrag zusammengeführt. */
   const l=leer(),lok=a.wid!==basis.wid,fern=r.wid!==basis.wid;
@@ -52,7 +55,7 @@ const Sync=(()=>{
  async function lies(){const r=await gh(`/contents/state.json?ref=${BR}`);if(r.status===404)return null;if(!r.ok)throw fehler(r.status);sha=r.j.sha;let d;try{d=JSON.parse(b64d(r.j.content))}catch(e){}
   if(!d||d.v!==1)throw new Error('state.json im Daten-Repository ist beschädigt');return d}
  /* Haushaltsregeln: nur lesen, einmal je Öffnen */
- let hGeladen=0;async function haushalt(){if(H&&Date.now()-hGeladen<6e5)return;const r=await gh(`/contents/haushalt.json?ref=${BR}`);if(r.status===404){if(!H)throw new Error('haushalt.json fehlt im Daten-Repository');return}if(!r.ok)throw fehler(r.status);
+ let hGeladen=0;async function haushalt(){if(H&&Date.now()-hGeladen<6e5)return;const r=await gh(`/contents/haushalt.json?ref=${BR}`);if(r.status===404)return;if(!r.ok)throw fehler(r.status);
   let d=null;try{d=JSON.parse(b64d(r.j.content))}catch(e){}if(!cleanH(d))throw new Error('haushalt.json im Daten-Repository ist beschädigt');hGeladen=Date.now();const neu=JSON.stringify(cleanH(d))!==JSON.stringify(H);if(!neu)return;setH(d);LS.set('haushalt',H);
   const e=document.activeElement;if(!sheet&&!(e&&/INPUT|TEXTAREA/.test(e.tagName)))draw();else spaet=true}
  async function zweig(){const b=await gh('/branches/'+BR);if(b.ok)return;if(b.status!==404)throw fehler(b.status);
@@ -84,6 +87,6 @@ const Sync=(()=>{
   verbinde(user,repo,tok){tok=tok||C.tok;if(!okUser(user))return'Prüfe den Benutzernamen.';if(!okRepo(repo))return'Prüfe den Namen des Repositorys.';if(!okTok(tok)||/^ghp_/.test(tok))return'Der Schlüssel beginnt mit github_pat_. Alte Schlüssel (ghp_) gelten für alle Repositorys und sind hier nicht erlaubt.';
    if(user!==C.user||repo!==C.repo)setzBasis(leer());C={user,repo,tok};LS.set('cfg',C);sha=null;this.hole(true);return''},
   trenne(){C={};clearTimeout(timer);LS.set('cfg',{});LS.set('haushalt',null);setH(null);setzBasis(leer());sha=null;ui('','Nicht verbunden: speichert nur auf diesem Gerät')},
-  start(){const c=LS.get('cfg',{})||{};C={user:c.user,repo:c.repo,tok:c.tok};const b=LS.get('basis',null);basis=b&&typeof b==='object'?b:leer();if(an())this.hole();
-   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')this.hole()});addEventListener('focusout',()=>setTimeout(()=>{const e=document.activeElement;if(spaet&&!sheet&&!(e&&/INPUT|TEXTAREA/.test(e.tagName))){spaet=false;draw()}},150));addEventListener('online',()=>this.hole())}}
+  start(){let p;const c=LS.get('cfg',{})||{};C={user:c.user,repo:c.repo,tok:c.tok};const b=LS.get('basis',null);basis=b&&typeof b==='object'?b:leer();if(an())p=this.hole();
+   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')this.hole()});addEventListener('focusout',()=>setTimeout(()=>{const e=document.activeElement;if(spaet&&!sheet&&!(e&&/INPUT|TEXTAREA/.test(e.tagName))){spaet=false;draw()}},150));addEventListener('online',()=>this.hole());return p}}
 })();
